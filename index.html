@@ -1257,6 +1257,13 @@ function valLive(box) {
 }
 document.addEventListener("pointerdown", e => { const x = e.target.closest && e.target.closest('.valbox input[type="range"]'); if (x) x.dataset.touched = "1"; }, true);
 document.addEventListener("keydown", e => { const x = e.target.closest && e.target.closest('.valbox input[type="range"]'); if (x) x.dataset.touched = "1"; }, true);
+/* un cursore mai valutato parte da 3: se lo si tocca e si lascia su 3 il browser non manda "change", quindi lo si salva qui */
+function valConfirm(x) {
+  if (!x || !x.dataset.unset || x.dataset.saved) return;
+  setTimeout(() => { if (x.dataset.saved || !x.isConnected) return; valLive(x.closest(".valbox")); x.dispatchEvent(new Event("change", { bubbles: true })); }, 200);
+}
+document.addEventListener("pointerup", e => valConfirm(e.target.closest && e.target.closest('.valbox input[type="range"]')), true);
+document.addEventListener("keyup", e => { if (e.key === "Enter" || e.key === " ") valConfirm(e.target.closest && e.target.closest('.valbox input[type="range"]')); }, true);
 function repEdit(r) {
   return valBox(r) + archBox(r) + editBlock("rep", r.row, r.brano, [
     { f: "tier", label: "Tier", type: "select", opts: ["", "S", "A", "B", "C"], val: r.tierRaw, labels: { "": "Senza tier" } },
@@ -1410,6 +1417,7 @@ const FLABEL = { spot: "ascolti Spotify", riff: "basso = riff", storia: "storia"
 document.addEventListener("change", e => {
   const el = e.target; const blk = el.closest && el.closest(".edit"); if (!blk || !el.dataset.f) return;
   if (el.type === "range") {
+    el.dataset.saved = "1";
     blk.classList.add("busy");
     doWrite(blk.dataset.src, +blk.dataset.row, blk.dataset.key, [[el.dataset.f, Number(el.value)]], blk.dataset.key + " → " + FLABEL[el.dataset.f] + ": " + fmtN(Number(el.value)));
     return;
