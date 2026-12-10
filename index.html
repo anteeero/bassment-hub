@@ -905,15 +905,17 @@ function parseSeason(rows, n) {
 }
 /* ---------- valutazione dei brani (D-11, scheda Repertorio colonne S-Y) ---------- */
 const VAL_COLS = { spot: "Ascolti Spotify", riff: "Basso = riff", storia: "Storia", gusto: "Gusto", breve: "Reel brevi" };
-const VAL_MAX = 45;
+/* pesi rivisti il 10/12/2026: basso = riff 3, notorietà 3, gusto 2, storia 1, reel brevi +5. Massimo 50 */
+const VAL_MAX = 50, VAL_W = { riff: 3, noto: 3, storia: 1, gusto: 2 }, VAL_BREVE = 5;
 const numIt = s => { let t = String(s ?? "").trim(); if (!t) return null; if (t.includes(",")) t = t.replace(/\./g, "").replace(",", "."); const x = Number(t); return isFinite(x) ? x : null; };
-function notoDa(spot) { const v = numIt(spot); if (v === null) return null; return v >= 1000 ? 5 : v >= 300 ? 4 : v >= 100 ? 3 : v >= 20 ? 2 : 1; }
+/* notorietà continua su scala logaritmica: 1 mln = 1, ~6 mln = 2, ~30 mln = 3, ~180 mln = 4, 1 mld = 5 */
+function notoDa(spot) { const v = numIt(spot); if (v === null) return null; return Math.round(Math.min(5, Math.max(1, 1 + 4 * Math.log10(Math.max(v, 1)) / 3)) * 10) / 10; }
 function valuta(r) {
   const riff = numIt(r.riff), storia = numIt(r.storia), gusto = numIt(r.gusto), noto5 = notoDa(r.spot);
-  const parts = [["riff", riff, 3], ["notorietà", noto5, 2], ["storia", storia, 2], ["gusto", gusto, 2]];
+  const parts = [["riff", riff, VAL_W.riff], ["notorietà", noto5, VAL_W.noto], ["storia", storia, VAL_W.storia], ["gusto", gusto, VAL_W.gusto]];
   r.noto5 = noto5;
   r.manca = parts.filter(p => p[1] === null).map(p => p[0]);
-  r.parz = parts.reduce((t, p) => t + (p[1] === null ? 0 : p[1] * p[2]), 0);
+  r.parz = Math.round((parts.reduce((t, p) => t + (p[1] === null ? 0 : p[1] * p[2]), 0) + (r.breve ? VAL_BREVE : 0)) * 10) / 10;
   r.score = r.manca.length ? null : r.parz;
   return r;
 }
@@ -1238,13 +1240,13 @@ function valBox(r) {
   return `<div class="edit valbox" data-src="rep" data-row="${r.row}" data-key="${esc(r.brano)}">
     <div class="ehead">Valutazione</div>
     <div class="vscore"><b data-vscore>${r.score !== null ? fmtN(r.score) : r.parz ? fmtN(r.parz) + "+" : "–"}</b><span>/ ${VAL_MAX}</span><small data-vmiss>${r.manca.length ? "manca: " + esc(r.manca.join(", ")) : ""}</small></div>
-    ${sl("riff", "Basso = riff", 3, r.riff, 0.1, "1 accompagnamento · 5 il brano si riconosce dal solo basso")}
-    ${sl("storia", "Storia", 2, r.storia, 0.1, "1 niente da raccontare · 5 nome-icona verificato")}
-    ${sl("gusto", "Gusto", 2, r.gusto, 0.1, "S = 4-5 · A = 3-4 · B = 2 · C = 1")}
-    <div class="vsl"><span class="vh"><b>Notorietà</b> <small>peso 2</small><output data-vnoto="${n5 ?? ""}">${n5 ?? "–"}</output></span>
+    ${sl("riff", "Basso = riff", VAL_W.riff, r.riff, 0.1, "1 accompagnamento · 5 il brano si riconosce dal solo basso")}
+    ${sl("storia", "Storia", VAL_W.storia, r.storia, 0.1, "1 niente da raccontare · 5 nome-icona verificato")}
+    ${sl("gusto", "Gusto", VAL_W.gusto, r.gusto, 0.1, "S = 4-5 · A = 3-4 · B = 2 · C = 1")}
+    <div class="vsl"><span class="vh"><b>Notorietà</b> <small>peso ${VAL_W.noto}</small><output data-vnoto="${n5 ?? ""}">${n5 != null ? fmtN(n5) : "–"}</output></span>
       <label class="ef" style="margin-top:2px"><span>Ascolti Spotify (milioni)</span><input type="text" inputmode="decimal" data-f="spot" data-orig="${esc(r.spot)}" value="${esc(r.spot)}" placeholder="es. 12,5"></label>
-      <span class="vt">1 sotto 20 mln · 2 fino a 100 · 3 fino a 300 · 4 fino a 1 mld · 5 oltre</span></div>
-    <label class="ef tog"><input type="checkbox" data-f="breve" ${r.breve ? "checked" : ""}><span>Adatto a reel brevi (20-25 s)</span></label>
+      <span class="vt">scala continua: 1 mln = 1 · 6 mln = 2 · 30 mln = 3 · 180 mln = 4 · 1 mld = 5</span></div>
+    <label class="ef tog"><input type="checkbox" data-f="breve" ${r.breve ? "checked" : ""}><span>Adatto a reel brevi (20-25 s) · bonus +${VAL_BREVE}</span></label>
     <div class="eact"><button class="btn primary" type="button" data-savetext hidden>Salva gli ascolti</button></div>
   </div>`;
 }
@@ -1256,7 +1258,8 @@ function valLive(box) {
     out.textContent = fmtN(Number(x.value)); tot += Number(x.value) * Number(x.dataset.peso);
   });
   const n5 = box.querySelector("[data-vnoto]").dataset.vnoto;
-  if (n5) tot += Number(n5) * 2; else miss.push("notorietà");
+  if (n5) tot += Number(n5) * VAL_W.noto; else miss.push("notorietà");
+  const bv = box.querySelector('input[data-f="breve"]'); if (bv && bv.checked) tot += VAL_BREVE;
   box.querySelector("[data-vscore]").textContent = miss.length ? (tot ? fmtN(tot) + "+" : "–") : fmtN(tot);
   box.querySelector("[data-vmiss]").textContent = miss.length ? "manca: " + miss.join(", ") : "";
 }
