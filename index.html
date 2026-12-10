@@ -1292,7 +1292,7 @@ function disEdit(d) {
 /* ---------- dal disco al Repertorio ---------- */
 const REP_SHEET_ID = 2090909674;
 const T_PRIO = { S: 901, A: 902, B: 903, C: 904 };
-const suonoFrom = s => /synth/i.test(s) ? "Bass synth" : /distort|fuzz/i.test(s) ? "Distorto" : /\bclean\b|pulit/i.test(s) ? "Clean" : "";
+const suonoFrom = s => /fretless|gustavo/i.test(s) ? "Fretless" : /synth/i.test(s) ? "Bass synth" : /distort|fuzz/i.test(s) ? "Distorto" : /\bclean\b|pulit/i.test(s) ? "Clean" : "";
 function parseBrani(text) {
   const parts = []; let depth = 0, cur = "";
   for (const ch of String(text || "").replace(/\)\.\s+/g, ")\n")) { if (ch === "(") depth++; if (ch === ")") depth = Math.max(0, depth - 1); if ((ch === "," || ch === "\n" || ch === ";") && depth === 0) { parts.push(cur); cur = ""; } else cur += ch; }
@@ -1923,7 +1923,7 @@ AFTER.calendario = () => {
 let calScrolled = false;
 
 const TIERS = ["S", "A", "B", "C", "?"];
-const SUONI = ["Clean", "Distorto", "Bass synth"];
+const SUONI = ["Clean", "Distorto", "Bass synth", "Fretless"];
 function repWhere(r) {
   if (DATA.byTitle.has(norm(r.brano))) return "calendario";
   return "riserva";
