@@ -216,6 +216,20 @@ details.fold > .in.flush { padding: 0; }
 .rrow .t s { color: var(--muted); }
 .rrow .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
 .morebtn { justify-self: center; }
+.chip.score { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-family: var(--f-mono); }
+.chip.score small { opacity: .7; font-size: 10px; margin-left: 1px; }
+.valbox { gap: 14px; }
+.vscore { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.vscore b { font: 700 34px var(--f-mono); color: var(--accent); line-height: 1; }
+.vscore span { color: var(--muted); font-family: var(--f-mono); }
+.vscore small { color: var(--warn); font-size: 13px; margin-left: 6px; }
+.vsl { display: grid; gap: 6px; }
+.vsl .vh { display: flex; align-items: baseline; gap: 8px; }
+.vsl .vh small { color: var(--muted); font-size: 12px; }
+.vsl .vh output { margin-left: auto; font: 700 18px var(--f-mono); color: var(--ink); min-width: 2.2em; text-align: right; }
+.vsl .vt { font-size: 12px; color: var(--muted); }
+.vsl input[type="range"] { width: 100%; height: 36px; accent-color: var(--accent); margin: 0; touch-action: pan-y; }
+.vsl input[type="range"][data-unset]:not([data-touched]) { opacity: .45; }
 
 /* ---------- Registra ---------- */
 .meter { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
@@ -814,7 +828,7 @@ const STATS_URL = "https://claude.ai/artifact/5gi9vi7sF7deow9Pv9cg8s";
 const CHECK_URL = "https://claude.ai/artifact/XEamjoCsrZsxhKhWYqUcdW";
 const RANGES = {
   s1: "'1° Stagione'!A1:Q130", s2: "'2° Stagione'!A1:Q130", s3: "'3° Stagione'!A1:Q130",
-  rep: "'Repertorio'!A1:R1043", arch: "'Archivio scartati'!A1:S400", ord: "'Ordine di registrazione'!A1:S75", obi: "'Obiettivi'!A1:H60",
+  rep: "'Repertorio'!A1:Y1200", arch: "'Archivio scartati'!A1:S400", ord: "'Ordine di registrazione'!A1:S75", obi: "'Obiettivi'!A1:H60",
   rete: "'Rete'!A1:I60", cond: "'Condivisioni'!A1:L200", stat: "'Statistiche'!A1:S300", promo: "'Promozioni'!A1:M100", acc: "'Account da studiare'!A1:J40", dis: "'Dischi da scremare'!A1:G308", foto: "'Post foto'!A1:G80", rd: "'Reddit'!A1:K120", su: "'Suono'!A1:R80", rk: "'Reddit karma'!A1:G300", leg: "'Legenda'!A1:A60"
 };
 const SNAP_TIME = 0;
@@ -885,15 +899,32 @@ function parseSeason(rows, n) {
   });
   return { n, videos, notes, legend, cols: c };
 }
+/* ---------- valutazione dei brani (D-11, scheda Repertorio colonne S-Y) ---------- */
+const VAL_COLS = { spot: "Ascolti Spotify", riff: "Basso = riff", storia: "Storia", gusto: "Gusto", breve: "Reel brevi" };
+const VAL_MAX = 45;
+const numIt = s => { let t = String(s ?? "").trim(); if (!t) return null; if (t.includes(",")) t = t.replace(/\./g, "").replace(",", "."); const x = Number(t); return isFinite(x) ? x : null; };
+function notoDa(spot) { const v = numIt(spot); if (v === null) return null; return v >= 1000 ? 5 : v >= 300 ? 4 : v >= 100 ? 3 : v >= 20 ? 2 : 1; }
+function valuta(r) {
+  const riff = numIt(r.riff), storia = numIt(r.storia), gusto = numIt(r.gusto), noto5 = notoDa(r.spot);
+  const parts = [["riff", riff, 3], ["notorietà", noto5, 2], ["storia", storia, 2], ["gusto", gusto, 2]];
+  r.noto5 = noto5;
+  r.manca = parts.filter(p => p[1] === null).map(p => p[0]);
+  r.parz = parts.reduce((t, p) => t + (p[1] === null ? 0 : p[1] * p[2]), 0);
+  r.score = r.manca.length ? null : r.parz;
+  return r;
+}
+const fmtN = x => String(Math.round(x * 10) / 10).replace(".", ",");
 function parseRep(rows) {
   rows = rows || [];
   const c = cols(rows[0], { num: "#", artista: "Artista", brano: "Brano", playlist: "Playlist", cat: "Categoria", noto: "Notorietà", stato: "Stato", origine: "Origine del basso", campioni: "Campioni", nbasso: "Note sul basso", prod: "Produttore", fonte: "Fonte verificata", link: "Link WhoSampled", note: "Note", stagione: "Stagione", prio: "Priorità", tier: "Tier", suono: "Suono", archiviato: "Archiviato" });
+  const vc = cols(rows[0], VAL_COLS);
   const out = rows.slice(1).map((r, i) => [r, i + 2]).filter(([r]) => g(r, c.brano)).map(([r, row], i) => {
     const stato = g(r, c.stato); const tierRaw = g(r, c.tier).toUpperCase(); let tier = tierRaw;
     if (!tier) tier = norm(stato) === "scartato" ? "F" : "?";
-    return { id: "r" + i, num: g(r, c.num), artista: g(r, c.artista), brano: g(r, c.brano), playlist: g(r, c.playlist), cat: g(r, c.cat), noto: g(r, c.noto), stato, origine: g(r, c.origine), campioni: g(r, c.campioni), nbasso: g(r, c.nbasso), prod: g(r, c.prod), fonte: g(r, c.fonte), link: g(r, c.link), note: g(r, c.note), stagione: g(r, c.stagione), prio: +g(r, c.prio) || 0, tier, tierRaw, row, suono: g(r, c.suono), archiviato: g(r, c.archiviato) };
+    return valuta({ id: "r" + i, num: g(r, c.num), artista: g(r, c.artista), brano: g(r, c.brano), playlist: g(r, c.playlist), cat: g(r, c.cat), noto: g(r, c.noto), stato, origine: g(r, c.origine), campioni: g(r, c.campioni), nbasso: g(r, c.nbasso), prod: g(r, c.prod), fonte: g(r, c.fonte), link: g(r, c.link), note: g(r, c.note), stagione: g(r, c.stagione), prio: +g(r, c.prio) || 0, tier, tierRaw, row, suono: g(r, c.suono), archiviato: g(r, c.archiviato),
+      spot: g(r, vc.spot), riff: g(r, vc.riff), storia: g(r, vc.storia), gusto: g(r, vc.gusto), breve: truthy(g(r, vc.breve)) });
   });
-  out.cols = c; out.width = Math.max((rows[0] || []).length, 18); out.lastRow = rows.reduce((m, r, i) => (r && r.some(x => String(x || "").trim())) ? i + 1 : m, 1); return out;
+  out.cols = c; out.vc = vc; out.width = Math.max(18, ...Object.values(c).map(i => i + 1)); out.lastRow = rows.reduce((m, r, i) => (r && r.some(x => String(x || "").trim())) ? i + 1 : m, 1); return out;
 }
 function parseOrd(rows) {
   rows = rows || [];
@@ -1030,10 +1061,12 @@ function parseAll(raw) {
 
 /* ================= stato della pagina ================= */
 let RAW = Object.assign({}, SNAP);
-const ui = { calPlat: "Instagram", repSuono: "tutti", disQ: "", disSt: "daascoltare", disPi: "tutte", plat: "Instagram", season: 1, calF: "tutti", calQ: "", repQ: "", repTier: "tutti", repWhere: "tutti", repGen: "tutti", repShown: 60 };
+const ui = { repSort: "punteggio", repBreve: "tutti", calPlat: "Instagram", repSuono: "tutti", disQ: "", disSt: "daascoltare", disPi: "tutte", plat: "Instagram", season: 1, calF: "tutti", calQ: "", repQ: "", repTier: "tutti", repWhere: "tutti", repGen: "tutti", repShown: 60 };
 try { const s = JSON.parse(localStorage.getItem("registro-ui") || "{}"); Object.assign(ui, s, { repShown: 60 }); } catch (e) {}
-function saveUi() { try { localStorage.setItem("registro-ui", JSON.stringify({ calPlat: ui.calPlat, season: ui.season, calF: ui.calF, repTier: ui.repTier, repWhere: ui.repWhere, repGen: ui.repGen, repSuono: ui.repSuono, plat: ui.plat, disSt: ui.disSt, disPi: ui.disPi })); } catch (e) {} }
+function saveUi() { try { localStorage.setItem("registro-ui", JSON.stringify({ calPlat: ui.calPlat, season: ui.season, calF: ui.calF, repTier: ui.repTier, repWhere: ui.repWhere, repGen: ui.repGen, repSuono: ui.repSuono, repSort: ui.repSort, repBreve: ui.repBreve, plat: ui.plat, disSt: ui.disSt, disPi: ui.disPi })); } catch (e) {} }
 if (!["S", "A", "B", "C", "?", "tutti"].includes(ui.repTier)) ui.repTier = "tutti";
+if (!["punteggio", "tier"].includes(ui.repSort)) ui.repSort = "punteggio";
+if (!["tutti", "brevi", "davalutare"].includes(ui.repBreve)) ui.repBreve = "tutti";
 if (ui.repWhere === "scartati") ui.repWhere = "tutti";
 let cacheTime = SNAP_TIME;
 try { const c = JSON.parse(localStorage.getItem("registro-cache") || "null"); if (c && c.t > SNAP_TIME && c.raw) { RAW = Object.assign(RAW, c.raw); cacheTime = c.t; } } catch (e) {}
@@ -1107,7 +1140,12 @@ function repRow(r) {
   const where = cal ? `<span class="chip st-${norm(cal.stato).replace(/[^a-z]/g, "")}">${cal.season}ª · ${fmtShort(cal.date)} ${cal.date.getFullYear()}</span>` : r.stagione ? `<span class="chip">${esc(r.stagione)}</span>` : "";
   const scart = norm(r.stato) === "scartato";
   const kv = [["Note sul basso", r.nbasso], ["Campioni", r.campioni], ["Origine del basso", r.origine], ["Produttore", r.prod], ["Fonte verificata", r.fonte], ["Note", r.note], ["Categoria", r.cat], ["Playlist", r.playlist], ["Stato", r.stato], ["Priorità", r.prio || ""]].filter(x => x[1]);
-  return `<details class="x" data-k="r-${r.row}"><summary class="rrow"><span class="tier ${r.tier === "?" ? "Q" : esc(r.tier)}" title="Tier ${esc(r.tier)}">${esc(r.tier)}</span><div><div class="t">${scart ? `<s>${esc(r.brano)}</s>` : esc(r.brano)}</div><div class="meta"><button class="artist" type="button" data-artist="${esc(r.artista)}">${esc(r.artista)}</button>${where}${r.suono ? `<span class="chip">${esc(r.suono)}</span>` : ""}${r.noto ? `<span class="chip">${esc(r.noto)}</span>` : ""}</div></div></summary><div class="more flat"><dl class="kv">${kv.map(([k, x]) => `<dt>${k}</dt><dd>${linkify(x)}</dd>`).join("")}</dl>${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">Apri su WhoSampled →</a>` : ""}${repEdit(r)}</div></details>`;
+  return `<details class="x" data-k="r-${r.row}"><summary class="rrow"><span class="tier ${r.tier === "?" ? "Q" : esc(r.tier)}" title="Tier ${esc(r.tier)}">${esc(r.tier)}</span><div><div class="t">${scart ? `<s>${esc(r.brano)}</s>` : esc(r.brano)}</div><div class="meta"><button class="artist" type="button" data-artist="${esc(r.artista)}">${esc(r.artista)}</button>${scoreChip(r)}${r.breve ? `<span class="chip">reel breve</span>` : ""}${where}${r.suono ? `<span class="chip">${esc(r.suono)}</span>` : ""}${r.noto ? `<span class="chip">${esc(r.noto)}</span>` : ""}</div></div></summary><div class="more flat"><dl class="kv">${kv.map(([k, x]) => `<dt>${k}</dt><dd>${linkify(x)}</dd>`).join("")}</dl>${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">Apri su WhoSampled →</a>` : ""}${repEdit(r)}</div></details>`;
+}
+function scoreChip(r) {
+  if (r.score !== null) return `<span class="chip score" title="Punteggio su ${VAL_MAX}">${fmtN(r.score)}<small>/${VAL_MAX}</small></span>`;
+  if (r.parz) return `<span class="chip" title="Manca: ${esc(r.manca.join(", "))}">${fmtN(r.parz)}+ · da valutare</span>`;
+  return "";
 }
 function linkify(s) { return esc(s).replace(/https?:\/\/[^\s)]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u.replace(/^https?:\/\/(www\.)?/, "").slice(0, 38)}…</a>`); }
 
@@ -1115,7 +1153,7 @@ function linkify(s) { return esc(s).replace(/https?:\/\/[^\s)]+/g, u => `<a href
 const TITLES = { su: "Suono", rd: "Reddit", foto: "Post foto", s1: "1° Stagione", s2: "2° Stagione", s3: "3° Stagione", rep: "Repertorio", dis: "Dischi da scremare", ord: "Ordine di registrazione" };
 const KEYF = { su: "idea", rd: "post", foto: "data", s1: "video", s2: "video", s3: "video", rep: "brano", dis: "disco", ord: "brano" };
 const colL = i => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
-function srcCols(src) { return src === "su" ? DATA.su.cols : src === "rd" ? DATA.rd.cols : src === "foto" ? DATA.foto.cols : src[0] === "s" ? DATA.seasons[+src[1] - 1].cols : src === "rep" ? DATA.rep.cols : src === "dis" ? DATA.dis.cols : DATA.ord.cols; }
+function srcCols(src) { return src === "su" ? DATA.su.cols : src === "rd" ? DATA.rd.cols : src === "foto" ? DATA.foto.cols : src[0] === "s" ? DATA.seasons[+src[1] - 1].cols : src === "rep" ? Object.assign({}, DATA.rep.cols, DATA.rep.vc) : src === "dis" ? DATA.dis.cols : DATA.ord.cols; }
 const TEXTF = new Set(["linea", "didascalia", "nbasso", "perche", "gancio", "brani", "note", "outfit", "basso", "brano", "artista", "disco"]);
 async function writeCell(src, row, field, expect, value) {
   if (!mcp) throw { code: "no_mcp" };
@@ -1123,6 +1161,7 @@ async function writeCell(src, row, field, expect, value) {
   if (!(ci >= 0) || !(ki >= 0)) throw { code: "no_col" };
   const T = "'" + TITLES[src] + "'!";
   if (TEXTF.has(field)) value = safeTxt(value);
+  if (src === "rep" && ["spot", "riff", "storia", "gusto"].includes(field) && typeof value === "string") { const n = numIt(value); value = value.trim() === "" ? "" : n === null ? value : n; }
   const res = await window.hubApi("hubSet", [{ range: T + colL(ci) + row, keyRange: T + colL(ki) + row, expect, value }]);
   if (res && res.moved) throw { code: "moved" };
   RAW[src] = (RAW[src] || []).map(r => (r || []).slice());
@@ -1185,8 +1224,41 @@ function videoEdit(v) {
     { f: "perche", label: "Perché qui", type: "textarea", val: v.perche }
   ]);
 }
+function valBox(r) {
+  const sl = (f, label, peso, val, step, hint) => {
+    const v = numIt(val), has = v !== null;
+    return `<label class="vsl"><span class="vh"><b>${label}</b> <small>peso ${peso}</small><output>${has ? fmtN(v) : "–"}</output></span><input type="range" data-f="${f}" min="1" max="5" step="${step}" value="${has ? v : 3}" ${has ? "" : 'data-unset="1"'} data-peso="${peso}" aria-label="${label}"><span class="vt">${hint}</span></label>`;
+  };
+  const n5 = r.noto5;
+  return `<div class="edit valbox" data-src="rep" data-row="${r.row}" data-key="${esc(r.brano)}">
+    <div class="ehead">Valutazione</div>
+    <div class="vscore"><b data-vscore>${r.score !== null ? fmtN(r.score) : r.parz ? fmtN(r.parz) + "+" : "–"}</b><span>/ ${VAL_MAX}</span><small data-vmiss>${r.manca.length ? "manca: " + esc(r.manca.join(", ")) : ""}</small></div>
+    ${sl("riff", "Basso = riff", 3, r.riff, 1, "1 accompagnamento · 5 il brano si riconosce dal solo basso")}
+    ${sl("storia", "Storia", 2, r.storia, 1, "1 niente da raccontare · 5 nome-icona verificato")}
+    ${sl("gusto", "Gusto", 2, r.gusto, 0.5, "S = 4-5 · A = 3-4 · B = 2 · C = 1")}
+    <div class="vsl"><span class="vh"><b>Notorietà</b> <small>peso 2</small><output data-vnoto="${n5 ?? ""}">${n5 ?? "–"}</output></span>
+      <label class="ef" style="margin-top:2px"><span>Ascolti Spotify (milioni)</span><input type="text" inputmode="decimal" data-f="spot" data-orig="${esc(r.spot)}" value="${esc(r.spot)}" placeholder="es. 12,5"></label>
+      <span class="vt">1 sotto 20 mln · 2 fino a 100 · 3 fino a 300 · 4 fino a 1 mld · 5 oltre</span></div>
+    <label class="ef tog"><input type="checkbox" data-f="breve" ${r.breve ? "checked" : ""}><span>Adatto a reel brevi (20-25 s)</span></label>
+    <div class="eact"><button class="btn primary" type="button" data-savetext hidden>Salva gli ascolti</button></div>
+  </div>`;
+}
+function valLive(box) {
+  let tot = 0, miss = [];
+  box.querySelectorAll('input[type="range"]').forEach(x => {
+    const out = x.closest(".vsl").querySelector("output");
+    if (x.dataset.unset && !x.dataset.touched) { miss.push(x.dataset.f === "riff" ? "riff" : x.dataset.f); return; }
+    out.textContent = fmtN(Number(x.value)); tot += Number(x.value) * Number(x.dataset.peso);
+  });
+  const n5 = box.querySelector("[data-vnoto]").dataset.vnoto;
+  if (n5) tot += Number(n5) * 2; else miss.push("notorietà");
+  box.querySelector("[data-vscore]").textContent = miss.length ? (tot ? fmtN(tot) + "+" : "–") : fmtN(tot);
+  box.querySelector("[data-vmiss]").textContent = miss.length ? "manca: " + miss.join(", ") : "";
+}
+document.addEventListener("pointerdown", e => { const x = e.target.closest && e.target.closest('.valbox input[type="range"]'); if (x) x.dataset.touched = "1"; }, true);
+document.addEventListener("keydown", e => { const x = e.target.closest && e.target.closest('.valbox input[type="range"]'); if (x) x.dataset.touched = "1"; }, true);
 function repEdit(r) {
-  return archBox(r) + editBlock("rep", r.row, r.brano, [
+  return valBox(r) + archBox(r) + editBlock("rep", r.row, r.brano, [
     { f: "tier", label: "Tier", type: "select", opts: ["", "S", "A", "B", "C"], val: r.tierRaw, labels: { "": "Senza tier" } },
     { f: "suono", label: "Suono", type: "select", opts: [""].concat(SUONI), val: r.suono, labels: { "": "Da assegnare" } },
     { f: "stato", label: "Stato", type: "select", opts: STATI_R, val: r.stato },
@@ -1334,9 +1406,14 @@ function ordEdit(x) {
     { f: "video", label: "Video girato", type: "bool", val: x.video }
   ]);
 }
-const FLABEL = { comm: "community", vis: "visualizzazioni", voti: "voti", ncom: "commenti", demo: "richieste di demo", tipo: "tipo", note: "note", tt: "pubblicato su TikTok", yt: "pubblicato su YouTube", didascalia: "didascalia", suono: "suono", noto: "notorietà", cat: "categoria", stato: "stato", basso: "basso", outfit: "outfit", prog: "programmato", gancio: "gancio", perche: "perché qui", tier: "tier", nbasso: "note sul basso", asc: "ascoltato", brani: "brani", audio: "audio", video: "video" };
+const FLABEL = { spot: "ascolti Spotify", riff: "basso = riff", storia: "storia", gusto: "gusto", breve: "reel brevi", comm: "community", vis: "visualizzazioni", voti: "voti", ncom: "commenti", demo: "richieste di demo", tipo: "tipo", note: "note", tt: "pubblicato su TikTok", yt: "pubblicato su YouTube", didascalia: "didascalia", suono: "suono", noto: "notorietà", cat: "categoria", stato: "stato", basso: "basso", outfit: "outfit", prog: "programmato", gancio: "gancio", perche: "perché qui", tier: "tier", nbasso: "note sul basso", asc: "ascoltato", brani: "brani", audio: "audio", video: "video" };
 document.addEventListener("change", e => {
   const el = e.target; const blk = el.closest && el.closest(".edit"); if (!blk || !el.dataset.f) return;
+  if (el.type === "range") {
+    blk.classList.add("busy");
+    doWrite(blk.dataset.src, +blk.dataset.row, blk.dataset.key, [[el.dataset.f, Number(el.value)]], blk.dataset.key + " → " + FLABEL[el.dataset.f] + ": " + fmtN(Number(el.value)));
+    return;
+  }
   if (el.tagName === "SELECT" || el.type === "checkbox") {
     const val = el.type === "checkbox" ? el.checked : el.value;
     const dirty = [...blk.querySelectorAll("[data-orig]")].filter(x => x.value !== x.dataset.orig).map(x => [x.dataset.f, x.value]);
@@ -1345,7 +1422,9 @@ document.addEventListener("change", e => {
   }
 });
 document.addEventListener("input", e => {
-  const el = e.target; const blk = el.closest && el.closest(".edit"); if (!blk || !("orig" in el.dataset)) return;
+  const el = e.target;
+  if (el.type === "range" && el.closest(".valbox")) { valLive(el.closest(".valbox")); return; }
+  const blk = el.closest && el.closest(".edit"); if (!blk || !("orig" in el.dataset)) return;
   const dirty = [...blk.querySelectorAll("[data-orig]")].some(x => x.value !== x.dataset.orig);
   blk.querySelector("[data-savetext]").hidden = !dirty;
 });
@@ -1836,6 +1915,8 @@ function repFilter(ignore) {
     if (ignore !== "where" && ui.repWhere !== "tutti" && repWhere(r) !== ui.repWhere) return false;
     if (ignore !== "gen" && ui.repGen !== "tutti" && repGen(r) !== ui.repGen) return false;
     if (ignore !== "suono" && ui.repSuono !== "tutti" && (r.suono || "nessuno") !== ui.repSuono) return false;
+    if (ignore !== "breve" && ui.repBreve === "brevi" && !r.breve) return false;
+    if (ignore !== "breve" && ui.repBreve === "davalutare" && r.score !== null) return false;
     if (q && !norm([r.brano, r.artista, r.campioni, r.nbasso, r.note, r.prod].join(" ")).includes(q)) return false;
     return true;
   });
@@ -1845,7 +1926,7 @@ function vRep() {
   <div class="eact"><button class="btn primary" type="button" data-openrep>+ Aggiungi un brano</button></div><div id="repform"></div>
   <div class="filters">
     <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="repq" type="search" placeholder="Brano, artista, campione, produttore…" value="${esc(ui.repQ)}" aria-label="Cerca nel repertorio"></label>
-    <div class="seg" id="segT"></div><div class="seg" id="segS2"></div><div class="seg" id="segW"></div><div class="seg" id="segG"></div>
+    <div class="seg" id="segO"></div><div class="seg" id="segB"></div><div class="seg" id="segT"></div><div class="seg" id="segS2"></div><div class="seg" id="segW"></div><div class="seg" id="segG"></div>
   </div><div id="replist"></div>
   ${DATA.arch.length ? `<details class="fold"><summary>Archivio scartati <span class="count" style="margin-left:auto;margin-right:8px">${DATA.arch.length}</span></summary><div class="in flush"><p class="sub" style="margin:0 16px 10px;font-size:13px">I brani di tier D e F e quelli scartati: non sono più nel Repertorio, ma l'Hub li controlla quando aggiungi un brano o allinei un disco.</p><div class="list">${DATA.arch.slice().sort((a, b) => norm(a.artista).localeCompare(norm(b.artista))).map(archRow).join("")}</div></div></details>` : ""}</section>`;
 }
@@ -1855,6 +1936,9 @@ function repSegs() {
   const S2 = [["tutti", "Tutti i suoni"]].concat(SUONI.map(s => [s, s]), [["nessuno", "Suono da assegnare"]]);
   $("#segS2").innerHTML = S2.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${ui.repSuono === k}">${l}<small>${cnt("suono", r => k === "tutti" || (r.suono || "nessuno") === k)}</small></button>`).join("");
   $("#segT").innerHTML = tier.map(([k, l, fn]) => `<button type="button" data-k="${k}" aria-pressed="${ui.repTier === k}">${l}<small>${cnt("tier", fn)}</small></button>`).join("");
+  $("#segO").innerHTML = [["punteggio", "Ordina per punteggio"], ["tier", "Ordina per tier"]].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${ui.repSort === k}">${l}</button>`).join("");
+  const B = [["tutti", "Tutte le durate"], ["brevi", "Adatti a reel brevi"], ["davalutare", "Da valutare"]];
+  $("#segB").innerHTML = B.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${ui.repBreve === k}">${l}<small>${cnt("breve", r => k === "tutti" || (k === "brevi" ? r.breve : r.score === null))}</small></button>`).join("");
   const W = [["tutti", "Ovunque"], ["calendario", "In calendario"], ["riserva", "Riserva"]];
   $("#segW").innerHTML = W.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${ui.repWhere === k}">${l}<small>${cnt("where", r => k === "tutti" || repWhere(r) === k)}</small></button>`).join("");
   const G = [["tutti", "Tutti i generi"], ["us", "Hip hop"], ["it", "Italiano"], ["margini", "Ai margini"]];
@@ -1862,9 +1946,12 @@ function repSegs() {
 }
 function repList() {
   const order = t => TIERS.indexOf(t);
-  const items = repFilter().sort((a, b) => order(a.tier) - order(b.tier) || norm(a.artista).localeCompare(norm(b.artista)) || norm(a.brano).localeCompare(norm(b.brano)));
+  const byName = (a, b) => norm(a.artista).localeCompare(norm(b.artista)) || norm(a.brano).localeCompare(norm(b.brano));
+  const bySc = (a, b) => (a.score === null) - (b.score === null) || (b.score ?? b.parz) - (a.score ?? a.parz) || order(a.tier) - order(b.tier) || byName(a, b);
+  const items = repFilter().sort(ui.repSort === "punteggio" ? bySc : (a, b) => order(a.tier) - order(b.tier) || byName(a, b));
   const shown = items.slice(0, ui.repShown);
-  $("#replist").innerHTML = `<div class="count" style="margin-bottom:10px">${items.length} brani · ordinati per tier e artista</div>` +
+  const nv = items.filter(r => r.score !== null).length;
+  $("#replist").innerHTML = `<div class="count" style="margin-bottom:10px">${items.length} brani · ${ui.repSort === "punteggio" ? `ordinati per punteggio (${nv} con il punteggio completo, poi gli altri)` : "ordinati per tier e artista"}</div>` +
     (items.length ? `<div class="card list">${shown.map(repRow).join("")}</div>` : `<div class="card empty">Nessun brano con questi filtri.</div>`) +
     (items.length > shown.length ? `<div style="display:grid;margin-top:12px"><button class="btn morebtn" type="button" id="repmore">Mostra altri ${Math.min(60, items.length - shown.length)} (restano ${items.length - shown.length})</button></div>` : "");
   const m = $("#repmore"); if (m) m.onclick = () => { ui.repShown += 60; repList(); };
@@ -1872,7 +1959,7 @@ function repList() {
 AFTER.repertorio = () => {
   repSegs(); repList();
   const bind = (id, key) => { $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; ui[key] = b.dataset.k; ui.repShown = 60; KEEP.rep.clear(); saveUi(); repSegs(); repList(); }; };
-  bind("#segT", "repTier"); bind("#segW", "repWhere"); bind("#segG", "repGen"); bind("#segS2", "repSuono");
+  bind("#segO", "repSort"); bind("#segB", "repBreve"); bind("#segT", "repTier"); bind("#segW", "repWhere"); bind("#segG", "repGen"); bind("#segS2", "repSuono");
   $("#repq").oninput = e => { ui.repQ = e.target.value; ui.repShown = 60; KEEP.rep.clear(); repSegs(); repList(); };
   drawRepForm();
 };

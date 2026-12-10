@@ -18,6 +18,7 @@ App (PWA) per il registro di [@andreadeblasiobass](https://instagram.com/andread
 - Impostazioni (menu → App → Impostazioni): notifiche, orari, categorie, calendario per Google Calendar (`…/exec?ics=1`), collegamento al foglio.
 - Scrittura nel foglio in una sola chiamata (`hubSet`), con controllo che la riga non sia cambiata.
 - Lettura veloce con il servizio avanzato Google Sheets, se attivo nel progetto Apps Script.
+- Valutazione dei brani (Repertorio, colonne S-Y del foglio): cursori per Basso = riff (peso 3), Storia (peso 2) e Gusto (peso 2), ascolti Spotify in milioni (la notorietà 1-5 si calcola da lì, peso 2), interruttore Reel brevi. Punteggio su 45 calcolato nell'app (e nel foglio con due ARRAYFORMULA in X1 e Y1). Ordinamento per punteggio e filtri Reel brevi / Da valutare. Le colonne della valutazione non vengono copiate nell'Archivio scartati.
 
 ## Notifiche
 - Web Push firmato in Apps Script (`Push.gs`, curva P-256 in JS puro: le chiavi nascono e restano nelle Proprietà dello script).
