@@ -274,6 +274,10 @@ td.n, th.n { text-align: right; font-family: var(--f-mono); font-variant-numeric
 .ef.wide { grid-column: 1 / -1; }
 .ef select, .ef input[type=text], .ef input[type=date], .ef textarea { font: 16px var(--f-body); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; min-width: 0; }
 .ef textarea { resize: vertical; min-height: 76px; line-height: 1.4; }
+.ef .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.ef .seg button { font: 600 14px var(--f-body); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 7px 13px; cursor: pointer; }
+.ef .seg button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.edit.busy .seg button { opacity: .6; pointer-events: none; }
 .ef.tog { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 15px; cursor: pointer; }
 .ef.tog input { width: 22px; height: 22px; accent-color: var(--accent); margin: 0; }
 .eact { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -1200,6 +1204,7 @@ async function doWrite(src, row, expect, changes, label) {
 const optList = (opts, cur, labels = {}) => { const o = opts.slice(); if (cur && !o.includes(cur)) o.push(cur); return o.map(x => `<option value="${esc(x)}" ${x === cur ? "selected" : ""}>${esc(labels[x] ?? (x || "—"))}</option>`).join(""); };
 function editBlock(src, row, expect, fields) {
   const f = fields.map(x => {
+    if (x.type === "seg") { const o = x.opts.slice(); if (x.val && !o.includes(x.val)) o.push(x.val); return `<div class="ef wide"><span>${x.label}</span><div class="seg" role="group" aria-label="${x.label}" data-f="${x.f}">${o.map(v => `<button type="button" data-v="${esc(v)}" class="${v === (x.val || "") ? "on" : ""}" aria-pressed="${v === (x.val || "")}">${esc((x.labels || {})[v] ?? (v || "—"))}</button>`).join("")}</div></div>`; }
     if (x.type === "select") return `<label class="ef"><span>${x.label}</span><select data-f="${x.f}">${optList(x.opts, x.val, x.labels)}</select></label>`;
     if (x.type === "bool") return `<label class="ef tog"><input type="checkbox" data-f="${x.f}" ${x.val ? "checked" : ""}><span>${x.label}</span></label>`;
     if (x.type === "text") return `<label class="ef wide"><span>${x.label}</span><input type="text" data-f="${x.f}" data-orig="${esc(x.val)}" value="${esc(x.val)}"></label>`;
@@ -1266,10 +1271,10 @@ document.addEventListener("pointerup", e => valConfirm(e.target.closest && e.tar
 document.addEventListener("keyup", e => { if (e.key === "Enter" || e.key === " ") valConfirm(e.target.closest && e.target.closest('.valbox input[type="range"]')); }, true);
 function repEdit(r) {
   return valBox(r) + archBox(r) + editBlock("rep", r.row, r.brano, [
-    { f: "tier", label: "Tier", type: "select", opts: ["", "S", "A", "B", "C"], val: r.tierRaw, labels: { "": "Senza tier" } },
-    { f: "suono", label: "Suono", type: "select", opts: [""].concat(SUONI), val: r.suono, labels: { "": "Da assegnare" } },
-    { f: "stato", label: "Stato", type: "select", opts: STATI_R, val: r.stato },
-    { f: "noto", label: "Notorietà", type: "select", opts: ["", "Noto", "Chicca"], val: r.noto, labels: { "": "—" } },
+    { f: "tier", label: "Tier (si imposta da solo col Gusto)", type: "seg", opts: ["", "S", "A", "B", "C"], val: r.tierRaw, labels: { "": "Senza" } },
+    { f: "suono", label: "Suono", type: "seg", opts: [""].concat(SUONI), val: r.suono, labels: { "": "Da assegnare" } },
+    { f: "stato", label: "Stato", type: "seg", opts: STATI_R, val: r.stato },
+    { f: "noto", label: "Notorietà", type: "seg", opts: ["", "Noto", "Chicca"], val: r.noto, labels: { "": "—" } },
     { f: "cat", label: "Categoria", type: "select", opts: ["Hip hop", "Hip hop italiano", "Hip hop / rock", "Ai margini (neo-soul/funk/jazz)", "Fonte campionata (soul/pop)"], val: r.cat },
     { f: "nbasso", label: "Note sul basso", type: "textarea", val: r.nbasso }
   ]);
@@ -1413,13 +1418,28 @@ function ordEdit(x) {
     { f: "video", label: "Video girato", type: "bool", val: x.video }
   ]);
 }
+/* Gusto -> tier: S = 4-5, A = 3-4, B = 2, C = 1 (conversione di Andrea, 10/12/2026) */
+const gustoTier = g => g >= 4 ? "S" : g >= 3 ? "A" : g >= 2 ? "B" : "C";
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest(".seg button"); if (!b) return;
+  const seg = b.closest(".seg"), blk = seg.closest(".edit"); if (!blk || b.classList.contains("on")) return;
+  seg.querySelectorAll("button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
+  const dirty = [...blk.querySelectorAll("[data-orig]")].filter(x => x.value !== x.dataset.orig).map(x => [x.dataset.f, x.value]);
+  blk.classList.add("busy");
+  doWrite(blk.dataset.src, +blk.dataset.row, blk.dataset.key, dirty.concat([[seg.dataset.f, b.dataset.v]]), blk.dataset.key + " → " + FLABEL[seg.dataset.f] + ": " + b.textContent);
+});
 const FLABEL = { spot: "ascolti Spotify", riff: "basso = riff", storia: "storia", gusto: "gusto", breve: "reel brevi", comm: "community", vis: "visualizzazioni", voti: "voti", ncom: "commenti", demo: "richieste di demo", tipo: "tipo", note: "note", tt: "pubblicato su TikTok", yt: "pubblicato su YouTube", didascalia: "didascalia", suono: "suono", noto: "notorietà", cat: "categoria", stato: "stato", basso: "basso", outfit: "outfit", prog: "programmato", gancio: "gancio", perche: "perché qui", tier: "tier", nbasso: "note sul basso", asc: "ascoltato", brani: "brani", audio: "audio", video: "video" };
 document.addEventListener("change", e => {
   const el = e.target; const blk = el.closest && el.closest(".edit"); if (!blk || !el.dataset.f) return;
   if (el.type === "range") {
     el.dataset.saved = "1";
     blk.classList.add("busy");
-    doWrite(blk.dataset.src, +blk.dataset.row, blk.dataset.key, [[el.dataset.f, Number(el.value)]], blk.dataset.key + " → " + FLABEL[el.dataset.f] + ": " + fmtN(Number(el.value)));
+    const ch = [[el.dataset.f, Number(el.value)]]; let lab = blk.dataset.key + " → " + FLABEL[el.dataset.f] + ": " + fmtN(Number(el.value));
+    if (el.dataset.f === "gusto") {
+      const t = gustoTier(Number(el.value)), cur = blk.parentElement && blk.parentElement.querySelector('.seg[data-f="tier"] .on');
+      if (!cur || cur.dataset.v !== t) { ch.push(["tier", t]); lab += ", tier " + t; }
+    }
+    doWrite(blk.dataset.src, +blk.dataset.row, blk.dataset.key, ch, lab);
     return;
   }
   if (el.tagName === "SELECT" || el.type === "checkbox") {
