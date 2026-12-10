@@ -832,7 +832,7 @@ const STATS_URL = "https://claude.ai/artifact/5gi9vi7sF7deow9Pv9cg8s";
 const CHECK_URL = "https://claude.ai/artifact/XEamjoCsrZsxhKhWYqUcdW";
 const RANGES = {
   s1: "'1° Stagione'!A1:Q130", s2: "'2° Stagione'!A1:Q130", s3: "'3° Stagione'!A1:Q130",
-  rep: "'Repertorio'!A1:Y1200", arch: "'Archivio scartati'!A1:S400", ord: "'Ordine di registrazione'!A1:S75", obi: "'Obiettivi'!A1:H60",
+  rep: "'Repertorio'!A1:Z1200", arch: "'Archivio scartati'!A1:S400", ord: "'Ordine di registrazione'!A1:S75", obi: "'Obiettivi'!A1:H60",
   rete: "'Rete'!A1:I60", cond: "'Condivisioni'!A1:L200", stat: "'Statistiche'!A1:S300", promo: "'Promozioni'!A1:M100", acc: "'Account da studiare'!A1:J40", dis: "'Dischi da scremare'!A1:G308", foto: "'Post foto'!A1:G80", rd: "'Reddit'!A1:K120", su: "'Suono'!A1:R80", rk: "'Reddit karma'!A1:G300", leg: "'Legenda'!A1:A60"
 };
 const SNAP_TIME = 0;
@@ -904,7 +904,7 @@ function parseSeason(rows, n) {
   return { n, videos, notes, legend, cols: c };
 }
 /* ---------- valutazione dei brani (D-11, scheda Repertorio colonne S-Y) ---------- */
-const VAL_COLS = { spot: "Ascolti Spotify", riff: "Basso = riff", storia: "Storia", gusto: "Gusto", breve: "Reel brevi" };
+const VAL_COLS = { spot: "Ascolti Spotify", riff: "Basso = riff", storia: "Storia", gusto: "Gusto", breve: "Reel brevi", stima: "Stima Claude" };
 /* pesi rivisti il 10/12/2026: basso = riff 3, notorietà 3, gusto 2, storia 1, reel brevi +5. Massimo 50 */
 const VAL_MAX = 50, VAL_W = { riff: 3, noto: 3, storia: 1, gusto: 2 }, VAL_BREVE = 5;
 const numIt = s => { let t = String(s ?? "").trim(); if (!t) return null; if (t.includes(",")) t = t.replace(/\./g, "").replace(",", "."); const x = Number(t); return isFinite(x) ? x : null; };
@@ -928,7 +928,7 @@ function parseRep(rows) {
     const stato = g(r, c.stato); const tierRaw = g(r, c.tier).toUpperCase(); let tier = tierRaw;
     if (!tier) tier = norm(stato) === "scartato" ? "F" : "?";
     return valuta({ id: "r" + i, num: g(r, c.num), artista: g(r, c.artista), brano: g(r, c.brano), playlist: g(r, c.playlist), cat: g(r, c.cat), noto: g(r, c.noto), stato, origine: g(r, c.origine), campioni: g(r, c.campioni), nbasso: g(r, c.nbasso), prod: g(r, c.prod), fonte: g(r, c.fonte), link: g(r, c.link), note: g(r, c.note), stagione: g(r, c.stagione), prio: +g(r, c.prio) || 0, tier, tierRaw, row, suono: g(r, c.suono), archiviato: g(r, c.archiviato),
-      spot: g(r, vc.spot), riff: g(r, vc.riff), storia: g(r, vc.storia), gusto: g(r, vc.gusto), breve: truthy(g(r, vc.breve)) });
+      spot: g(r, vc.spot), riff: g(r, vc.riff), storia: g(r, vc.storia), gusto: g(r, vc.gusto), breve: truthy(g(r, vc.breve)), stima: vc.stima >= 0 && truthy(g(r, vc.stima)) });
   });
   out.cols = c; out.vc = vc; out.width = Math.max(18, ...Object.values(c).map(i => i + 1)); out.lastRow = rows.reduce((m, r, i) => (r && r.some(x => String(x || "").trim())) ? i + 1 : m, 1); return out;
 }
@@ -1149,6 +1149,7 @@ function repRow(r) {
   return `<details class="x" data-k="r-${r.row}"><summary class="rrow"><span class="tier ${r.tier === "?" ? "Q" : esc(r.tier)}" title="Tier ${esc(r.tier)}">${esc(r.tier)}</span><div><div class="t">${scart ? `<s>${esc(r.brano)}</s>` : esc(r.brano)}</div><div class="meta"><button class="artist" type="button" data-artist="${esc(r.artista)}">${esc(r.artista)}</button>${scoreChip(r)}${r.breve ? `<span class="chip">reel breve</span>` : ""}${where}${r.suono ? `<span class="chip">${esc(r.suono)}</span>` : ""}${r.noto ? `<span class="chip">${esc(r.noto)}</span>` : ""}</div></div></summary><div class="more flat"><dl class="kv">${kv.map(([k, x]) => `<dt>${k}</dt><dd>${linkify(x)}</dd>`).join("")}</dl>${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">Apri su WhoSampled →</a>` : ""}${repEdit(r)}</div></details>`;
 }
 function scoreChip(r) {
+  if (r.score !== null && r.stima) return `<span class="chip" title="Riff e storia stimati da Claude: da confermare">~${fmtN(r.score)}<small>/${VAL_MAX}</small> · stima</span>`;
   if (r.score !== null) return `<span class="chip score" title="Punteggio su ${VAL_MAX}">${fmtN(r.score)}<small>/${VAL_MAX}</small></span>`;
   if (r.parz) return `<span class="chip" title="Manca: ${esc(r.manca.join(", "))}">${fmtN(r.parz)}+ · da valutare</span>`;
   return "";
@@ -1237,8 +1238,8 @@ function valBox(r) {
     return `<label class="vsl"><span class="vh"><b>${label}</b> <small>peso ${peso}</small><output>${has ? fmtN(v) : "–"}</output></span><input type="range" data-f="${f}" min="1" max="5" step="${step}" value="${has ? v : 3}" ${has ? "" : 'data-unset="1"'} data-peso="${peso}" aria-label="${label}"><span class="vt">${hint}</span></label>`;
   };
   const n5 = r.noto5;
-  return `<div class="edit valbox" data-src="rep" data-row="${r.row}" data-key="${esc(r.brano)}">
-    <div class="ehead">Valutazione</div>
+  return `<div class="edit valbox" data-src="rep" data-row="${r.row}" data-key="${esc(r.brano)}" ${r.stima ? 'data-stima="1"' : ""}>
+    <div class="ehead">Valutazione</div>${r.stima ? `<p class="sub" style="margin:0;font-size:14px"><b>Riff e storia sono una stima di Claude</b>, fatta dalle tue note e dalla fama del brano. Sposta un cursore per correggerla, oppure <button class="btn" type="button" data-valok>Confermo la stima</button></p>` : ""}
     <div class="vscore"><b data-vscore>${r.score !== null ? fmtN(r.score) : r.parz ? fmtN(r.parz) + "+" : "–"}</b><span>/ ${VAL_MAX}</span><small data-vmiss>${r.manca.length ? "manca: " + esc(r.manca.join(", ")) : ""}</small></div>
     ${sl("riff", "Basso = riff", VAL_W.riff, r.riff, 0.1, "1 accompagnamento · 5 il brano si riconosce dal solo basso")}
     ${sl("storia", "Storia", VAL_W.storia, r.storia, 0.1, "1 niente da raccontare · 5 nome-icona verificato")}
@@ -1431,13 +1432,18 @@ document.addEventListener("click", e => {
   blk.classList.add("busy");
   doWrite(blk.dataset.src, +blk.dataset.row, blk.dataset.key, dirty.concat([[seg.dataset.f, b.dataset.v]]), blk.dataset.key + " → " + FLABEL[seg.dataset.f] + ": " + b.textContent);
 });
-const FLABEL = { spot: "ascolti Spotify", riff: "basso = riff", storia: "storia", gusto: "gusto", breve: "reel brevi", comm: "community", vis: "visualizzazioni", voti: "voti", ncom: "commenti", demo: "richieste di demo", tipo: "tipo", note: "note", tt: "pubblicato su TikTok", yt: "pubblicato su YouTube", didascalia: "didascalia", suono: "suono", noto: "notorietà", cat: "categoria", stato: "stato", basso: "basso", outfit: "outfit", prog: "programmato", gancio: "gancio", perche: "perché qui", tier: "tier", nbasso: "note sul basso", asc: "ascoltato", brani: "brani", audio: "audio", video: "video" };
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-valok]"); if (!b) return;
+  const blk = b.closest(".edit"); blk.classList.add("busy"); delete blk.dataset.stima;
+  doWrite(blk.dataset.src, +blk.dataset.row, blk.dataset.key, [["stima", false]], blk.dataset.key + " → stima confermata");
+});
+const FLABEL = { spot: "ascolti Spotify", riff: "basso = riff", storia: "storia", gusto: "gusto", breve: "reel brevi", stima: "stima", comm: "community", vis: "visualizzazioni", voti: "voti", ncom: "commenti", demo: "richieste di demo", tipo: "tipo", note: "note", tt: "pubblicato su TikTok", yt: "pubblicato su YouTube", didascalia: "didascalia", suono: "suono", noto: "notorietà", cat: "categoria", stato: "stato", basso: "basso", outfit: "outfit", prog: "programmato", gancio: "gancio", perche: "perché qui", tier: "tier", nbasso: "note sul basso", asc: "ascoltato", brani: "brani", audio: "audio", video: "video" };
 document.addEventListener("change", e => {
   const el = e.target; const blk = el.closest && el.closest(".edit"); if (!blk || !el.dataset.f) return;
   if (el.type === "range") {
     el.dataset.saved = "1";
     blk.classList.add("busy");
-    const ch = [[el.dataset.f, Number(el.value)]]; let lab = blk.dataset.key + " → " + FLABEL[el.dataset.f] + ": " + fmtN(Number(el.value));
+    const ch = [[el.dataset.f, Number(el.value)]]; if (blk.dataset.stima) { ch.push(["stima", false]); delete blk.dataset.stima; } let lab = blk.dataset.key + " → " + FLABEL[el.dataset.f] + ": " + fmtN(Number(el.value));
     if (el.dataset.f === "gusto") {
       const t = gustoTier(Number(el.value)), cur = blk.parentElement && blk.parentElement.querySelector('.seg[data-f="tier"] .on');
       if (!cur || cur.dataset.v !== t) { ch.push(["tier", t]); lab += ", tier " + t; }
@@ -1941,7 +1947,7 @@ function repFilter(ignore) {
     if (ignore !== "gen" && ui.repGen !== "tutti" && repGen(r) !== ui.repGen) return false;
     if (ignore !== "suono" && ui.repSuono !== "tutti" && (r.suono || "nessuno") !== ui.repSuono) return false;
     if (ignore !== "breve" && ui.repBreve === "brevi" && !r.breve) return false;
-    if (ignore !== "breve" && ui.repBreve === "davalutare" && r.score !== null) return false;
+    if (ignore !== "breve" && ui.repBreve === "davalutare" && r.score !== null && !r.stima) return false;
     if (q && !norm([r.brano, r.artista, r.campioni, r.nbasso, r.note, r.prod].join(" ")).includes(q)) return false;
     return true;
   });
@@ -1963,7 +1969,7 @@ function repSegs() {
   $("#segT").innerHTML = tier.map(([k, l, fn]) => `<button type="button" data-k="${k}" aria-pressed="${ui.repTier === k}">${l}<small>${cnt("tier", fn)}</small></button>`).join("");
   $("#segO").innerHTML = [["punteggio", "Ordina per punteggio"], ["tier", "Ordina per tier"]].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${ui.repSort === k}">${l}</button>`).join("");
   const B = [["tutti", "Tutte le durate"], ["brevi", "Adatti a reel brevi"], ["davalutare", "Da valutare"]];
-  $("#segB").innerHTML = B.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${ui.repBreve === k}">${l}<small>${cnt("breve", r => k === "tutti" || (k === "brevi" ? r.breve : r.score === null))}</small></button>`).join("");
+  $("#segB").innerHTML = B.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${ui.repBreve === k}">${l}<small>${cnt("breve", r => k === "tutti" || (k === "brevi" ? r.breve : r.score === null || r.stima))}</small></button>`).join("");
   const W = [["tutti", "Ovunque"], ["calendario", "In calendario"], ["riserva", "Riserva"]];
   $("#segW").innerHTML = W.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${ui.repWhere === k}">${l}<small>${cnt("where", r => k === "tutti" || repWhere(r) === k)}</small></button>`).join("");
   const G = [["tutti", "Tutti i generi"], ["us", "Hip hop"], ["it", "Italiano"], ["margini", "Ai margini"]];
