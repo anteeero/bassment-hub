@@ -1233,9 +1233,9 @@ function valBox(r) {
   return `<div class="edit valbox" data-src="rep" data-row="${r.row}" data-key="${esc(r.brano)}">
     <div class="ehead">Valutazione</div>
     <div class="vscore"><b data-vscore>${r.score !== null ? fmtN(r.score) : r.parz ? fmtN(r.parz) + "+" : "–"}</b><span>/ ${VAL_MAX}</span><small data-vmiss>${r.manca.length ? "manca: " + esc(r.manca.join(", ")) : ""}</small></div>
-    ${sl("riff", "Basso = riff", 3, r.riff, 1, "1 accompagnamento · 5 il brano si riconosce dal solo basso")}
-    ${sl("storia", "Storia", 2, r.storia, 1, "1 niente da raccontare · 5 nome-icona verificato")}
-    ${sl("gusto", "Gusto", 2, r.gusto, 0.5, "S = 4-5 · A = 3-4 · B = 2 · C = 1")}
+    ${sl("riff", "Basso = riff", 3, r.riff, 0.1, "1 accompagnamento · 5 il brano si riconosce dal solo basso")}
+    ${sl("storia", "Storia", 2, r.storia, 0.1, "1 niente da raccontare · 5 nome-icona verificato")}
+    ${sl("gusto", "Gusto", 2, r.gusto, 0.1, "S = 4-5 · A = 3-4 · B = 2 · C = 1")}
     <div class="vsl"><span class="vh"><b>Notorietà</b> <small>peso 2</small><output data-vnoto="${n5 ?? ""}">${n5 ?? "–"}</output></span>
       <label class="ef" style="margin-top:2px"><span>Ascolti Spotify (milioni)</span><input type="text" inputmode="decimal" data-f="spot" data-orig="${esc(r.spot)}" value="${esc(r.spot)}" placeholder="es. 12,5"></label>
       <span class="vt">1 sotto 20 mln · 2 fino a 100 · 3 fino a 300 · 4 fino a 1 mld · 5 oltre</span></div>
