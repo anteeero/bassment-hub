@@ -833,7 +833,7 @@ const CHECK_URL = "https://claude.ai/artifact/XEamjoCsrZsxhKhWYqUcdW";
 const RANGES = {
   s1: "'1° Stagione'!A1:Q130", s2: "'2° Stagione'!A1:Q130", s3: "'3° Stagione'!A1:Q130",
   rep: "'Repertorio'!A1:Z1200", arch: "'Archivio scartati'!A1:S400", ord: "'Ordine di registrazione'!A1:S75", obi: "'Obiettivi'!A1:H60",
-  rete: "'Rete'!A1:I60", cond: "'Condivisioni'!A1:L200", stat: "'Statistiche'!A1:S300", promo: "'Promozioni'!A1:M100", acc: "'Account da studiare'!A1:J40", dis: "'Dischi da scremare'!A1:G308", foto: "'Post foto'!A1:G80", rd: "'Reddit'!A1:K120", su: "'Suono'!A1:R80", rk: "'Reddit karma'!A1:G300", leg: "'Legenda'!A1:A60"
+  rete: "'Rete'!A1:I60", cond: "'Condivisioni'!A1:L200", stat: "'Statistiche'!A1:S300", promo: "'Promozioni'!A1:M100", acc: "'Account da studiare'!A1:J40", dis: "'Dischi da scremare'!A1:G308", foto: "'Post foto'!A1:G80", rd: "'Reddit'!A1:L120", su: "'Suono'!A1:R80", rk: "'Reddit karma'!A1:G300", leg: "'Legenda'!A1:A60"
 };
 const SNAP_TIME = 0;
 const SNAP_OK = false;
@@ -1016,8 +1016,8 @@ function parseFoto(rows) {
 }
 function parseReddit(rows) {
   rows = rows || [];
-  const c = cols(rows[0], { data: "Data", comm: "Community", tipo: "Tipo", basso: "Basso", post: "Post", stato: "Stato", vis: "Visualizzazioni", voti: "Voti", ncom: "Commenti", demo: "Richieste demo", note: "Note" });
-  const out = rows.slice(1).map((r, i) => [r, i + 2]).filter(([r]) => pdate(g(r, c.data)) && g(r, c.post)).map(([r, row]) => ({ row, date: pdate(g(r, c.data)), comm: g(r, c.comm), tipo: g(r, c.tipo), basso: g(r, c.basso), post: g(r, c.post), stato: g(r, c.stato) || "Idea", vis: g(r, c.vis), voti: g(r, c.voti), ncom: g(r, c.ncom), demo: g(r, c.demo), note: g(r, c.note) })).sort((a, b) => a.date - b.date || a.row - b.row);
+  const c = cols(rows[0], { data: "Data", comm: "Community", tipo: "Tipo", basso: "Basso", post: "Post", stato: "Stato", vis: "Visualizzazioni", voti: "Voti", ncom: "Commenti", demo: "Richieste demo", note: "Note", bozza: "Bozza testo" });
+  const out = rows.slice(1).map((r, i) => [r, i + 2]).filter(([r]) => pdate(g(r, c.data)) && g(r, c.post)).map(([r, row]) => ({ row, date: pdate(g(r, c.data)), comm: g(r, c.comm), tipo: g(r, c.tipo), basso: g(r, c.basso), post: g(r, c.post), stato: g(r, c.stato) || "Idea", vis: g(r, c.vis), voti: g(r, c.voti), ncom: g(r, c.ncom), demo: g(r, c.demo), note: g(r, c.note), bozza: g(r, c.bozza) })).sort((a, b) => a.date - b.date || a.row - b.row);
   out.cols = c; return out;
 }
 function parseKarma(rows) {
@@ -1161,7 +1161,7 @@ const TITLES = { su: "Suono", rd: "Reddit", foto: "Post foto", s1: "1° Stagione
 const KEYF = { su: "idea", rd: "post", foto: "data", s1: "video", s2: "video", s3: "video", rep: "brano", dis: "disco", ord: "brano" };
 const colL = i => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
 function srcCols(src) { return src === "su" ? DATA.su.cols : src === "rd" ? DATA.rd.cols : src === "foto" ? DATA.foto.cols : src[0] === "s" ? DATA.seasons[+src[1] - 1].cols : src === "rep" ? Object.assign({}, DATA.rep.cols, DATA.rep.vc) : src === "dis" ? DATA.dis.cols : DATA.ord.cols; }
-const TEXTF = new Set(["linea", "didascalia", "nbasso", "perche", "gancio", "brani", "note", "outfit", "basso", "brano", "artista", "disco"]);
+const TEXTF = new Set(["bozza", "linea", "didascalia", "nbasso", "perche", "gancio", "brani", "note", "outfit", "basso", "brano", "artista", "disco"]);
 async function writeCell(src, row, field, expect, value) {
   if (!mcp) throw { code: "no_mcp" };
   const c = srcCols(src), ci = c[field], ki = c[KEYF[src]];
@@ -1437,7 +1437,7 @@ document.addEventListener("click", e => {
   const blk = b.closest(".edit"); blk.classList.add("busy"); delete blk.dataset.stima;
   doWrite(blk.dataset.src, +blk.dataset.row, blk.dataset.key, [["stima", false]], blk.dataset.key + " → stima confermata");
 });
-const FLABEL = { spot: "ascolti Spotify", riff: "basso = riff", storia: "storia", gusto: "gusto", breve: "reel brevi", stima: "stima", comm: "community", vis: "visualizzazioni", voti: "voti", ncom: "commenti", demo: "richieste di demo", tipo: "tipo", note: "note", tt: "pubblicato su TikTok", yt: "pubblicato su YouTube", didascalia: "didascalia", suono: "suono", noto: "notorietà", cat: "categoria", stato: "stato", basso: "basso", outfit: "outfit", prog: "programmato", gancio: "gancio", perche: "perché qui", tier: "tier", nbasso: "note sul basso", asc: "ascoltato", brani: "brani", audio: "audio", video: "video" };
+const FLABEL = { spot: "ascolti Spotify", riff: "basso = riff", storia: "storia", gusto: "gusto", breve: "reel brevi", stima: "stima", comm: "community", vis: "visualizzazioni", voti: "voti", ncom: "commenti", demo: "richieste di demo", tipo: "tipo", note: "note", tt: "pubblicato su TikTok", bozza: "bozza del testo", yt: "pubblicato su YouTube", didascalia: "didascalia", suono: "suono", noto: "notorietà", cat: "categoria", stato: "stato", basso: "basso", outfit: "outfit", prog: "programmato", gancio: "gancio", perche: "perché qui", tier: "tier", nbasso: "note sul basso", asc: "ascoltato", brani: "brani", audio: "audio", video: "video" };
 document.addEventListener("change", e => {
   const el = e.target; const blk = el.closest && el.closest(".edit"); if (!blk || !el.dataset.f) return;
   if (el.type === "range") {
@@ -1548,7 +1548,7 @@ function rdRow(p) {
   const w = rdWarn(p), past = p.date < today0(), pub = norm(p.stato) === "pubblicato";
   const nums = [["Visualizzazioni", p.vis], ["Voti", p.voti], ["Commenti", p.ncom], ["Richieste di demo", p.demo]].filter(x => x[1]);
   return `<details class="x" data-k="rd-${p.row}"><summary class="vrow ${past && !pub ? "past" : ""}">${dateBox(p.date)}<div><div class="t">${esc(p.post)}</div><div class="meta"><span class="it">${esc(p.comm || "—")}</span><span class="it">${esc(p.tipo || "—")}</span>${p.basso ? `<span class="it">${bassDot(p.basso)}${esc(p.basso)}</span>` : ""}${rdChip(p)}${pub && p.vis ? `<span class="sub">${esc(p.vis)} visualizzazioni</span>` : `<span class="sub">${rel(p.date)}</span>`}${w.length ? `<span class="chip warn">attenzione</span>` : ""}${past && !pub && !["rimosso", "saltato"].includes(norm(p.stato)) ? `<span class="chip warn">da aggiornare</span>` : ""}</div></div></summary>
-    <div class="more flat">${p.note ? `<p style="margin:0">${esc(p.note)}</p>` : ""}${w.length ? `<p class="warnt" style="margin:0;font-size:14px">${w.map(esc).join(" · ")}</p>` : ""}${nums.length ? `<dl class="kv">${nums.map(([k, x]) => `<dt>${k}</dt><dd>${esc(x)}</dd>`).join("")}</dl>` : ""}${TIPO_RD[p.tipo] ? `<p class="sub" style="margin:0;font-size:13px">${esc(TIPO_RD[p.tipo])}</p>` : ""}
+    <div class="more flat">${p.bozza ? `<div class="card pad" style="display:grid;gap:8px"><span class="label">Bozza del testo (da riscrivere con parole tue)</span><p style="margin:0;white-space:pre-wrap;font-size:14px">${esc(p.bozza)}</p><div class="eact"><button type="button" class="btn" data-copybozza="${p.row}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC.copia}</svg>Copia la bozza</button></div></div>` : ""}${p.note ? `<p style="margin:0">${esc(p.note)}</p>` : ""}${w.length ? `<p class="warnt" style="margin:0;font-size:14px">${w.map(esc).join(" · ")}</p>` : ""}${nums.length ? `<dl class="kv">${nums.map(([k, x]) => `<dt>${k}</dt><dd>${esc(x)}</dd>`).join("")}</dl>` : ""}${TIPO_RD[p.tipo] ? `<p class="sub" style="margin:0;font-size:13px">${esc(TIPO_RD[p.tipo])}</p>` : ""}
     ${editBlock("rd", p.row, p.post, [
       { f: "stato", label: "Stato", type: "select", opts: STATI_RD, val: p.stato },
       { f: "comm", label: "Community", type: "select", opts: COMM_RD, val: p.comm },
@@ -1558,9 +1558,16 @@ function rdRow(p) {
       { f: "voti", label: "Voti", type: "text", val: p.voti },
       { f: "ncom", label: "Commenti", type: "text", val: p.ncom },
       { f: "demo", label: "Richieste di demo", type: "text", val: p.demo },
-      { f: "note", label: "Note", type: "textarea", val: p.note }
+      { f: "note", label: "Note", type: "textarea", val: p.note },
+      { f: "bozza", label: "Bozza del testo", type: "textarea", val: p.bozza }
     ])}</div></details>`;
 }
+document.addEventListener("click", async e => {
+  const b = e.target.closest && e.target.closest("[data-copybozza]"); if (!b) return;
+  const p = DATA.rd.find(x => x.row === +b.dataset.copybozza); if (!p || !p.bozza) return;
+  const t = p.bozza.replace(/^TITOLO:\s*/m, "").replace(/^TESTO:\s*/m, "");
+  try { await navigator.clipboard.writeText(t); toast("Bozza copiata: riscrivila con parole tue prima di pubblicare."); } catch (err) { toast("Non riesco a copiare.", true); }
+});
 let KF = null;
 function drawKarmaForm() {
   const box = $("#karmaform"); if (!box) return;
