@@ -9,13 +9,12 @@ const SHEET_ID = '1FYRP6PXDlydO_meaNmgrS_LUdlgLBscrrBh4AKcg3m8';
 const RANGES = {
   s1: "'1° Stagione'!A1:Q130", s2: "'2° Stagione'!A1:Q130", s3: "'3° Stagione'!A1:Q130",
   rep: "'Repertorio'!A1:R1043", arch: "'Archivio scartati'!A1:S400", ord: "'Ordine di registrazione'!A1:S75", obi: "'Obiettivi'!A1:H60",
-  rete: "'Rete'!A1:I60", stat: "'Statistiche'!A1:S300", promo: "'Promozioni'!A1:M100", acc: "'Account da studiare'!A1:J40", dis: "'Dischi da scremare'!A1:G308", foto: "'Post foto'!A1:G80", rd: "'Reddit'!A1:K120", su: "'Suono'!A1:R80", rk: "'Reddit karma'!A1:G300", leg: "'Legenda'!A1:A60"
+  rete: "'Rete'!A1:I60", stat: "'Statistiche'!A1:S300", promo: "'Promozioni'!A1:M100", acc: "'Account da studiare'!A1:J40", dis: "'Dischi da scremare'!A1:G308", foto: "'Post foto'!A1:G80", ist: "'Storie'!A1:L120", rd: "'Reddit'!A1:K120", su: "'Suono'!A1:R80", rk: "'Reddit karma'!A1:G300", leg: "'Legenda'!A1:A60"
 };
 const CHECK_TAB = 'Storico Check';
 
 const APP_URL = 'https://anteeero.github.io/bassment-hub/';
 const DOC_IG = '1St8Lkr_pSVFMOOJXnHIjsk4Lk2PTgoGPvrh3Li-YdtE';
-const DOC_TT = '1GZ7WB7AgjGsqw-pOJoVQfhdS2HAa8iWEzxYoIkNR0dM';
 
 function doGet(e) {
   if (e && e.parameter && e.parameter.ics) {
@@ -103,13 +102,13 @@ function hubSet_(x) {
 }
 function nrmKey_(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’']/g, "'").trim(); }
 
-/* ---- didascalie dai due documenti (Instagram e TikTok) ---- */
+/* ---- didascalie dal documento Instagram/YouTube (TikTok abbandonato, D-10) ---- */
 function captions_() {
-  const cache = CacheService.getScriptCache(), hit = cache.get('captions:v1');
+  const cache = CacheService.getScriptCache(), hit = cache.get('captions:v2');
   if (hit) return JSON.parse(hit);
-  const out = { ig: parseCaptions_(DOC_IG), tt: parseCaptions_(DOC_TT), t: Date.now() };
+  const out = { ig: parseCaptions_(DOC_IG), t: Date.now() };
   const txt = JSON.stringify(out);
-  if (txt.length < 95000) cache.put('captions:v1', txt, 600);
+  if (txt.length < 95000) cache.put('captions:v2', txt, 600);
   return out;
 }
 function parseCaptions_(id) {
