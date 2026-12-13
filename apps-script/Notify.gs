@@ -160,8 +160,7 @@ function azione_(id, title, tab, row, col, keyCol, expect, value, done) {
   return { id: id, title: title, done: done, set: { range: T + colL_(col) + row, keyRange: T + colL_(keyCol) + row, expect: expect, value: value } };
 }
 function caricaAzioni_(v) {
-  return [!v.tt && azione_('tt', 'Fatto su TikTok', v.tab, v.row, v.c.tt, v.c.video, v.video, true, 'TikTok segnato'),
-          !v.yt && azione_('yt', 'Fatto su YouTube', v.tab, v.row, v.c.yt, v.c.video, v.video, true, 'YouTube segnato')].filter(Boolean);
+  return [!v.yt && azione_('yt', 'Fatto su YouTube', v.tab, v.row, v.c.yt, v.c.video, v.video, true, 'YouTube segnato')].filter(Boolean);
 }
 
 function regoleMattino_(today, wd) {
@@ -170,8 +169,8 @@ function regoleMattino_(today, wd) {
   const vids = [], TABS = { s1: '1° Stagione', s2: '2° Stagione', s3: '3° Stagione' };
   ['s1', 's2', 's3'].forEach(k => {
     const rows = read_(ss, RANGES[k]);
-    const c = cols_(rows[0], { data: 'Data di pubblicazione', video: 'Video', artista: 'Artista', stato: 'Stato', prog: 'Programmato', tt: 'TikTok pubblicato', yt: 'YouTube pubblicato' });
-    rows.slice(1).forEach((r, i) => { const d = pday_(gv_(r, c.data)); if (d != null && gv_(r, c.video)) vids.push({ d: d, tab: TABS[k], row: i + 2, c: c, video: gv_(r, c.video), artista: gv_(r, c.artista), stato: nrm_(gv_(r, c.stato)), prog: tru_(gv_(r, c.prog)), tt: tru_(gv_(r, c.tt)), yt: tru_(gv_(r, c.yt)) }); });
+    const c = cols_(rows[0], { data: 'Data di pubblicazione', video: 'Video', artista: 'Artista', stato: 'Stato', prog: 'Programmato', yt: 'YouTube pubblicato' });
+    rows.slice(1).forEach((r, i) => { const d = pday_(gv_(r, c.data)); if (d != null && gv_(r, c.video)) vids.push({ d: d, tab: TABS[k], row: i + 2, c: c, video: gv_(r, c.video), artista: gv_(r, c.artista), stato: nrm_(gv_(r, c.stato)), prog: tru_(gv_(r, c.prog)), yt: tru_(gv_(r, c.yt)) }); });
   });
   vids.sort((a, b) => a.d - b.d);
   vids.filter(v => v.d === today).forEach(v => out.push({
@@ -181,10 +180,11 @@ function regoleMattino_(today, wd) {
   if (daSegnare.length) out.push({ cat: 'uscite', title: daSegnare.length === 1 ? 'Da segnare come pubblicato' : daSegnare.length + ' video da segnare come pubblicati', body: daSegnare.map(v => v.video).join(', '), view: 'calendario', key: 'segna:' + today,
     actions: daSegnare.length === 1 ? [azione_('pub', 'Segna pubblicato', daSegnare[0].tab, daSegnare[0].row, daSegnare[0].c.stato, daSegnare[0].c.video, daSegnare[0].video, 'Pubblicato', 'Segnato come pubblicato')].filter(Boolean) : [] });
   const pronti = vids.filter(v => ['montato', 'programmato', 'pubblicato'].indexOf(v.stato) >= 0);
-  const caricaOggi = pronti.filter(v => v.d + 1 === today && (!v.tt || !v.yt));
-  caricaOggi.forEach(v => out.push({ cat: 'uscite', title: 'Oggi su TikTok e YouTube: ' + v.video, body: 'Manca su ' + [!v.tt && 'TikTok', !v.yt && 'YouTube'].filter(Boolean).join(' e ') + '.', view: 'oggi', key: 'carica:' + today + ':' + v.video, actions: caricaAzioni_(v) }));
-  const arretrati = pronti.filter(v => v.d + 1 < today && v.d + 1 >= today - 21 && (!v.tt || !v.yt));
-  if (arretrati.length) out.push({ cat: 'uscite', title: arretrati.length === 1 ? 'Ancora da caricare: ' + arretrati[0].video : arretrati.length + ' video ancora da caricare', body: arretrati.map(v => v.video + ' (' + [!v.tt && 'TikTok', !v.yt && 'YouTube'].filter(Boolean).join(', ') + ')').join(' · '), view: 'oggi', key: 'arretrati:' + today, actions: arretrati.length === 1 ? caricaAzioni_(arretrati[0]) : [] });
+  /* TikTok abbandonato (D-10, 9/12/2026): restano solo i promemoria di YouTube */
+  const caricaOggi = pronti.filter(v => v.d + 1 === today && !v.yt);
+  caricaOggi.forEach(v => out.push({ cat: 'uscite', title: 'Oggi su YouTube: ' + v.video, body: 'Da caricare o programmare su YouTube.', view: 'oggi', key: 'carica:' + today + ':' + v.video, actions: caricaAzioni_(v) }));
+  const arretrati = pronti.filter(v => v.d + 1 < today && v.d + 1 >= today - 21 && !v.yt);
+  if (arretrati.length) out.push({ cat: 'uscite', title: arretrati.length === 1 ? 'Ancora da caricare: ' + arretrati[0].video : arretrati.length + ' video ancora da caricare', body: arretrati.map(v => v.video).join(' · ') + ' (YouTube)', view: 'oggi', key: 'arretrati:' + today, actions: arretrati.length === 1 ? caricaAzioni_(arretrati[0]) : [] });
 
   /* --- post foto, Reddit, video Suono --- */
   const fr = read_(ss, RANGES.foto), fc = cols_(fr[0], { data: 'Data', ora: 'Ora', tipo: 'Tipo', basso: 'Basso', stato: 'Stato' });
@@ -205,6 +205,17 @@ function regoleMattino_(today, wd) {
     if (n === 0 || n === 1) out.push({ cat: 'post', title: (n === 0 ? 'Oggi' : 'Domani') + ' su Reddit: ' + gv_(r, rc.comm), body: gv_(r, rc.post), view: 'reddit', key: 'reddit:' + today + ':' + d + ':' + gv_(r, rc.post).slice(0, 30),
       actions: n === 0 ? [azione_('rpub', 'Pubblicato', 'Reddit', i + 2, rc.stato, rc.post, gv_(r, rc.post), 'Pubblicato', 'Post Reddit segnato come pubblicato')].filter(Boolean) : [] });
   });
+  /* --- storie (scheda Storie: intestazione nella riga che inizia con 'Data') --- */
+  const ir = read_(ss, RANGES.ist), ih = ir.findIndex(r => nrm_(gv_(r || [], 0)) === 'data');
+  if (ih >= 0) {
+    const ic = cols_(ir[ih], { data: 'Data', rub: 'Rubrica', cont: 'Contenuto', ades: 'Adesivo', stato: 'Stato' });
+    ir.slice(ih + 1).forEach((r, i) => {
+      const d = pday_(gv_(r, ic.data)); if (d !== today) return;
+      if (['pubblicata', 'saltata'].indexOf(nrm_(gv_(r, ic.stato))) >= 0) return;
+      out.push({ cat: 'post', title: 'Storia di oggi: ' + gv_(r, ic.rub), body: [gv_(r, ic.cont), gv_(r, ic.ades)].filter(Boolean).join(' · Adesivo: '), view: 'storie', key: 'storia:' + today,
+        actions: [azione_('spub', 'Pubblicata', 'Storie', ih + i + 2, ic.stato, ic.data, gv_(r, ic.data), 'Pubblicata', 'Storia segnata come pubblicata')].filter(Boolean) });
+    });
+  }
   const sr = read_(ss, RANGES.su), sc = cols_(sr[0], { data: 'Data', idea: 'Idea', stato: 'Stato' });
   sr.slice(1).forEach(r => {
     const d = pday_(gv_(r, sc.data)); if (d == null || !gv_(r, sc.idea)) return;

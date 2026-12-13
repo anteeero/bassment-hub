@@ -833,7 +833,7 @@ const CHECK_URL = "https://claude.ai/artifact/XEamjoCsrZsxhKhWYqUcdW";
 const RANGES = {
   s1: "'1° Stagione'!A1:Q130", s2: "'2° Stagione'!A1:Q130", s3: "'3° Stagione'!A1:Q130",
   rep: "'Repertorio'!A1:Z1200", arch: "'Archivio scartati'!A1:S400", ord: "'Ordine di registrazione'!A1:S75", obi: "'Obiettivi'!A1:H60",
-  rete: "'Rete'!A1:I60", cond: "'Condivisioni'!A1:L200", stat: "'Statistiche'!A1:S300", promo: "'Promozioni'!A1:M100", acc: "'Account da studiare'!A1:J40", dis: "'Dischi da scremare'!A1:G308", foto: "'Post foto'!A1:G80", rd: "'Reddit'!A1:L120", su: "'Suono'!A1:R80", rk: "'Reddit karma'!A1:G300", leg: "'Legenda'!A1:A60"
+  rete: "'Rete'!A1:I60", cond: "'Condivisioni'!A1:L200", stat: "'Statistiche'!A1:S300", promo: "'Promozioni'!A1:M100", acc: "'Account da studiare'!A1:J40", dis: "'Dischi da scremare'!A1:G308", foto: "'Post foto'!A1:G80", ist: "'Storie'!A1:L120", rd: "'Reddit'!A1:L120", su: "'Suono'!A1:R80", rk: "'Reddit karma'!A1:G300", leg: "'Legenda'!A1:A60"
 };
 const SNAP_TIME = 0;
 const SNAP_OK = false;
@@ -1014,6 +1014,14 @@ function parseFoto(rows) {
   const out = rows.slice(1).map((r, i) => [r, i + 2]).filter(([r]) => pdate(g(r, c.data))).map(([r, row]) => ({ row, raw: g(r, c.data), date: pdate(g(r, c.data)), ora: g(r, c.ora), tipo: g(r, c.tipo), basso: g(r, c.basso), stato: g(r, c.stato) || "Da scattare", note: g(r, c.note), didascalia: g(r, c.didascalia) })).sort((a, b) => a.date - b.date);
   out.cols = c; return out;
 }
+function parseStorie(rows) {
+  rows = rows || [];
+  const hi = rows.findIndex(r => norm(g(r || [], 0)) === "data");
+  const c = cols(hi >= 0 ? rows[hi] : [], { data: "Data", giorno: "Giorno", rub: "Rubrica", cont: "Contenuto", ades: "Adesivo", coll: "Collegato a", stato: "Stato", cop: "Copertura", risp: "Risposte + voti", per100: "Ogni 100", usc: "Uscite", note: "Note" });
+  const out = hi < 0 ? [] : rows.slice(hi + 1).map((r, i) => [r || [], hi + i + 2]).filter(([r]) => pdate(g(r, c.data))).map(([r, row]) => ({ row, raw: g(r, c.data), date: pdate(g(r, c.data)), rub: g(r, c.rub), cont: g(r, c.cont), ades: g(r, c.ades), coll: g(r, c.coll), stato: g(r, c.stato) || "Da fare", cop: g(r, c.cop), risp: g(r, c.risp), per100: g(r, c.per100), usc: g(r, c.usc), note: g(r, c.note) }));
+  out.cols = c; out.todo = hi < 0 ? [] : rows.slice(hi + 1).filter(r => r && g(r, c.data) && !pdate(g(r, c.data)) && g(r, c.cont) && norm(g(r, c.stato)) === "da fare").map(r => ({ quando: g(r, c.data), rub: g(r, c.rub), cont: g(r, c.cont) }));
+  return out;
+}
 function parseReddit(rows) {
   rows = rows || [];
   const c = cols(rows[0], { data: "Data", comm: "Community", tipo: "Tipo", basso: "Basso", post: "Post", stato: "Stato", vis: "Visualizzazioni", voti: "Voti", ncom: "Commenti", demo: "Richieste demo", note: "Note", bozza: "Bozza testo" });
@@ -1062,7 +1070,7 @@ function parseAll(raw) {
   const seasons = [parseSeason(raw.s1, 1), parseSeason(raw.s2, 2), parseSeason(raw.s3, 3)];
   const all = seasons.flatMap(s => s.videos).sort((a, b) => a.date - b.date);
   const byTitle = new Map(); all.forEach(v => byTitle.set(norm(v.video), v));
-  return { seasons, all, byTitle, rep: parseRep(raw.rep), arch: parseRep(raw.arch), ord: parseOrd(raw.ord), obi: parseObi(raw.obi), rete: parseRete(raw.rete), cond: parseCond(raw.cond), acc: parseAcc(raw.acc), dis: parseDis(raw.dis), stat: parseStat(raw.stat), foto: parseFoto(raw.foto), rd: parseReddit(raw.rd), su: parseSuono(raw.su), rk: parseKarma(raw.rk), promo: parsePromo(raw.promo), leg: (raw.leg || []).map(r => g(r, 0)).filter(Boolean) };
+  return { seasons, all, byTitle, rep: parseRep(raw.rep), arch: parseRep(raw.arch), ord: parseOrd(raw.ord), obi: parseObi(raw.obi), rete: parseRete(raw.rete), cond: parseCond(raw.cond), acc: parseAcc(raw.acc), dis: parseDis(raw.dis), stat: parseStat(raw.stat), foto: parseFoto(raw.foto), ist: parseStorie(raw.ist), rd: parseReddit(raw.rd), su: parseSuono(raw.su), rk: parseKarma(raw.rk), promo: parsePromo(raw.promo), leg: (raw.leg || []).map(r => g(r, 0)).filter(Boolean) };
 }
 
 /* ================= stato della pagina ================= */
@@ -1073,6 +1081,8 @@ function saveUi() { try { localStorage.setItem("registro-ui", JSON.stringify({ c
 if (!["S", "A", "B", "C", "?", "tutti"].includes(ui.repTier)) ui.repTier = "tutti";
 if (!["punteggio", "tier"].includes(ui.repSort)) ui.repSort = "punteggio";
 if (!["tutti", "brevi", "davalutare"].includes(ui.repBreve)) ui.repBreve = "tutti";
+if (!["Instagram", "YouTube"].includes(ui.calPlat)) ui.calPlat = "Instagram";
+if (!["Instagram", "YouTube"].includes(ui.plat)) ui.plat = "Instagram";
 if (ui.repWhere === "scartati") ui.repWhere = "tutti";
 let cacheTime = SNAP_TIME;
 try { const c = JSON.parse(localStorage.getItem("registro-cache") || "null"); if (c && c.t > SNAP_TIME && c.raw) { RAW = Object.assign(RAW, c.raw); cacheTime = c.t; } } catch (e) {}
@@ -1080,7 +1090,7 @@ DATA = parseAll(RAW);
 
 /* ================= righe riutilizzabili ================= */
 function dateBox(d) { return `<div class="date"><span class="wd">${WD[d.getDay()]}</span><span class="d">${d.getDate()}</span><span class="m">${MO[d.getMonth()]}</span></div>`; }
-/* ---- didascalie (dai documenti Instagram e TikTok) ---- */
+/* ---- didascalie (dal documento Instagram/YouTube; TikTok abbandonato, D-10) ---- */
 let CAPT = null;
 try { CAPT = JSON.parse(localStorage.getItem("hub-capt") || "null"); } catch (e) {}
 let captBusy = false;
@@ -1100,32 +1110,32 @@ function findCap(map, title) {
 }
 function capBlock(v) {
   if (!CAPT) return `<div class="cap"><span class="label">Didascalia</span><p class="sub" style="margin:0">Carico le didascalie dai documenti…</p></div>`;
-  const ig = findCap(CAPT.ig, v.video), tt = findCap(CAPT.tt, v.video);
-  if (!ig && !tt) return `<div class="cap"><span class="label">Didascalia</span><p class="sub" style="margin:0">Non c'è nei documenti delle didascalie.</p></div>`;
-  const btn = (x, pl) => x ? `<button type="button" class="btn" data-copycap="${pl}" data-title="${esc(v.video)}">${`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC.copia}</svg>`}Copia per ${pl === "ig" ? "Instagram e YouTube" : "TikTok"}</button>` : "";
-  const note = (ig && ig.note) || (tt && tt.note);
-  return `<div class="cap"><span class="label">Didascalia</span><p class="captext">${esc((ig || tt).text)}</p>${note ? `<p class="capnote">${esc(note)}</p>` : ""}<div class="capbtns">${btn(ig, "ig")}${btn(tt, "tt")}</div></div>`;
+  const ig = findCap(CAPT.ig, v.video);
+  if (!ig) return `<div class="cap"><span class="label">Didascalia</span><p class="sub" style="margin:0">Non c'è nei documenti delle didascalie.</p></div>`;
+  const btn = (x, pl) => x ? `<button type="button" class="btn" data-copycap="${pl}" data-title="${esc(v.video)}">${`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC.copia}</svg>`}Copia per Instagram e YouTube</button>` : "";
+  const note = ig.note;
+  return `<div class="cap"><span class="label">Didascalia</span><p class="captext">${esc(ig.text)}</p>${note ? `<p class="capnote">${esc(note)}</p>` : ""}<div class="capbtns">${btn(ig, "ig")}</div></div>`;
 }
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-copycap]"); if (!b) return;
   e.preventDefault(); e.stopPropagation();
-  const x = findCap(b.dataset.copycap === "ig" ? CAPT.ig : CAPT.tt, b.dataset.title);
+  const x = findCap(CAPT.ig, b.dataset.title);
   if (!x) return;
-  try { await navigator.clipboard.writeText(x.text); toast("Didascalia copiata: incollala in " + (b.dataset.copycap === "ig" ? "Instagram o YouTube" : "TikTok") + "."); }
+  try { await navigator.clipboard.writeText(x.text); toast("Didascalia copiata: incollala in Instagram o YouTube."); }
   catch (err) { toast("Non riesco a copiare: tieni premuto sul testo e copialo a mano.", true); }
 });
 function heroCap(v) {
   if (!CAPT) return "";
-  const ig = findCap(CAPT.ig, v.video), tt = findCap(CAPT.tt, v.video);
-  const b = (x, pl) => x ? `<button type="button" class="btn" data-copycap="${pl}" data-title="${esc(v.video)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC.copia}</svg>Didascalia ${pl === "ig" ? "IG/YT" : "TikTok"}</button>` : "";
-  return ig || tt ? `<div class="capbtns">${b(ig, "ig")}${b(tt, "tt")}</div>` : "";
+  const ig = findCap(CAPT.ig, v.video);
+  const b = (x, pl) => x ? `<button type="button" class="btn" data-copycap="${pl}" data-title="${esc(v.video)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC.copia}</svg>Didascalia IG/YT</button>` : "";
+  return ig ? `<div class="capbtns">${b(ig, "ig")}</div>` : "";
 }
 function videoMore(v) {
   const kv = [["Gancio", v.gancio], ["Origine del basso", v.origine], ["Formato", v.formato], ["Notorietà", v.noto], ["Outfit", v.outfit], ["Basso", v.basso], ["Programmato", v.prog ? "Sì" : "No"], ["Stagione", v.season + "ª · sett. " + v.sett]].filter(x => x[1]);
   return `<div class="more">${v.perche ? `<p class="why" style="margin:0">${esc(v.perche)}</p>` : ""}<dl class="kv">${kv.map(([k, x]) => `<dt>${k}</dt><dd>${esc(x)}</dd>`).join("")}</dl>${capBlock(v)}${videoEdit(v)}</div>`;
 }
-const PL_KEY = { TikTok: "tt", YouTube: "yt" };
-const plShort = pl => pl === "Instagram" ? "IG" : pl === "TikTok" ? "TT" : "YT";
+const PL_KEY = { YouTube: "yt" };
+const plShort = pl => pl === "Instagram" ? "IG" : "YT";
 function platDate(v, pl) { if (!pl || pl === "Instagram") return v.date; const d = new Date(v.date); d.setDate(d.getDate() + 1); return d; }
 function platPub(v, pl) { return !pl || pl === "Instagram" ? norm(v.stato) === "pubblicato" : !!v[PL_KEY[pl]]; }
 function videoRow(v, opts = {}) {
@@ -1157,10 +1167,10 @@ function scoreChip(r) {
 function linkify(s) { return esc(s).replace(/https?:\/\/[^\s)]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u.replace(/^https?:\/\/(www\.)?/, "").slice(0, 38)}…</a>`); }
 
 /* ================= modifica nel foglio ================= */
-const TITLES = { su: "Suono", rd: "Reddit", foto: "Post foto", s1: "1° Stagione", s2: "2° Stagione", s3: "3° Stagione", rep: "Repertorio", dis: "Dischi da scremare", ord: "Ordine di registrazione" };
-const KEYF = { su: "idea", rd: "post", foto: "data", s1: "video", s2: "video", s3: "video", rep: "brano", dis: "disco", ord: "brano" };
+const TITLES = { ist: "Storie", su: "Suono", rd: "Reddit", foto: "Post foto", s1: "1° Stagione", s2: "2° Stagione", s3: "3° Stagione", rep: "Repertorio", dis: "Dischi da scremare", ord: "Ordine di registrazione" };
+const KEYF = { ist: "data", su: "idea", rd: "post", foto: "data", s1: "video", s2: "video", s3: "video", rep: "brano", dis: "disco", ord: "brano" };
 const colL = i => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
-function srcCols(src) { return src === "su" ? DATA.su.cols : src === "rd" ? DATA.rd.cols : src === "foto" ? DATA.foto.cols : src[0] === "s" ? DATA.seasons[+src[1] - 1].cols : src === "rep" ? Object.assign({}, DATA.rep.cols, DATA.rep.vc) : src === "dis" ? DATA.dis.cols : DATA.ord.cols; }
+function srcCols(src) { return src === "ist" ? DATA.ist.cols : src === "su" ? DATA.su.cols : src === "rd" ? DATA.rd.cols : src === "foto" ? DATA.foto.cols : src[0] === "s" ? DATA.seasons[+src[1] - 1].cols : src === "rep" ? Object.assign({}, DATA.rep.cols, DATA.rep.vc) : src === "dis" ? DATA.dis.cols : DATA.ord.cols; }
 const TEXTF = new Set(["bozza", "linea", "didascalia", "nbasso", "perche", "gancio", "brani", "note", "outfit", "basso", "brano", "artista", "disco"]);
 async function writeCell(src, row, field, expect, value) {
   if (!mcp) throw { code: "no_mcp" };
@@ -1226,7 +1236,6 @@ function videoEdit(v) {
     { f: "noto", label: "Notorietà", type: "select", opts: ["", "Noto", "Chicca"], val: v.noto, labels: { "": "—" } },
     { f: "outfit", label: "Outfit", type: "select", opts: outs, val: v.outfit },
     { f: "prog", label: "Programmato sull'app", type: "bool", val: v.prog },
-    { f: "tt", label: "Pubblicato su TikTok", type: "bool", val: v.tt },
     { f: "yt", label: "Pubblicato su YouTube", type: "bool", val: v.yt },
     { f: "gancio", label: "Gancio a schermo", type: "text", val: v.gancio },
     { f: "perche", label: "Perché qui", type: "textarea", val: v.perche }
@@ -1437,7 +1446,7 @@ document.addEventListener("click", e => {
   const blk = b.closest(".edit"); blk.classList.add("busy"); delete blk.dataset.stima;
   doWrite(blk.dataset.src, +blk.dataset.row, blk.dataset.key, [["stima", false]], blk.dataset.key + " → stima confermata");
 });
-const FLABEL = { spot: "ascolti Spotify", riff: "basso = riff", storia: "storia", gusto: "gusto", breve: "reel brevi", stima: "stima", comm: "community", vis: "visualizzazioni", voti: "voti", ncom: "commenti", demo: "richieste di demo", tipo: "tipo", note: "note", tt: "pubblicato su TikTok", bozza: "bozza del testo", yt: "pubblicato su YouTube", didascalia: "didascalia", suono: "suono", noto: "notorietà", cat: "categoria", stato: "stato", basso: "basso", outfit: "outfit", prog: "programmato", gancio: "gancio", perche: "perché qui", tier: "tier", nbasso: "note sul basso", asc: "ascoltato", brani: "brani", audio: "audio", video: "video" };
+const FLABEL = { cop: "copertura", risp: "risposte + voti", usc: "uscite", spot: "ascolti Spotify", riff: "basso = riff", storia: "storia", gusto: "gusto", breve: "reel brevi", stima: "stima", comm: "community", vis: "visualizzazioni", voti: "voti", ncom: "commenti", demo: "richieste di demo", tipo: "tipo", note: "note", tt: "pubblicato su TikTok", bozza: "bozza del testo", yt: "pubblicato su YouTube", didascalia: "didascalia", suono: "suono", noto: "notorietà", cat: "categoria", stato: "stato", basso: "basso", outfit: "outfit", prog: "programmato", gancio: "gancio", perche: "perché qui", tier: "tier", nbasso: "note sul basso", asc: "ascoltato", brani: "brani", audio: "audio", video: "video" };
 document.addEventListener("change", e => {
   const el = e.target; const blk = el.closest && el.closest(".edit"); if (!blk || !el.dataset.f) return;
   if (el.type === "range") {
@@ -1471,6 +1480,41 @@ document.addEventListener("click", e => {
   const qp = e.target.closest && e.target.closest("[data-quickpub]");
   if (qp) { e.preventDefault(); e.stopPropagation(); const [src, row, pf] = qp.dataset.quickpub.split("|"); qp.disabled = true; qp.textContent = "Salvo…"; if (pf) doWrite(src, +row, qp.dataset.key, [[pf, true]], qp.dataset.key + " → " + FLABEL[pf]); else doWrite(src, +row, qp.dataset.key, [["stato", "Pubblicato"]], qp.dataset.key + " → Pubblicato"); }
 }, true);
+
+/* ================= storie ================= */
+const STATI_S = ["Da fare", "Pubblicata", "Saltata"];
+const RUB_INFO = {
+  "Out now": "Ricondividi il reel 1-2 ore dopo l'uscita, con il primo trivia del video come riga e la menzione dell'artista.",
+  "Out now + richieste": "Come il lunedì, con l'adesivo domanda: le risposte diventano idee per il Repertorio.",
+  "Throwback + This or that": "Un reel vecchio dalla griglia (invia → Aggiungi alla storia) con un sondaggio tra due brani.",
+  "Bassi e Rosario": "Ricondividi il carosello del mercoledì; sondaggio sui bassi, domanda o Cornice.",
+  "Crate digging": "Adesivo Musica con il disco campionato (solo campioni verificati), riga breve e menzione del reel.",
+  "Risposte": "1-2 risposte della settimana condivise con la tua risposta. Se non ce ne sono, giorno libero.",
+  "Next up": "3-5 secondi del reel di lunedì senza titolo, con il conto alla rovescia."
+};
+function stoChip(x) { const s = norm(x.stato); return `<span class="chip ${s === "pubblicata" ? "st-pubblicato" : s === "saltata" ? "" : "warn"}">${esc(x.stato)}</span>`; }
+function stoRow(x, open) {
+  const past = x.date < today0(), nums = [x.cop && "copertura " + x.cop, x.risp && "risposte + voti " + x.risp, x.per100 && x.per100 + " ogni 100"].filter(Boolean).join(" · ");
+  return `<details class="x" data-k="st-${x.row}" ${open ? "open" : ""}><summary class="vrow ${past ? "past" : ""}">${dateBox(x.date)}<div><div class="t">${esc(x.rub || "—")}</div><div class="meta">${stoChip(x)}<span class="sub">${rel(x.date)}${nums ? " · " + esc(nums) : ""}</span></div></div></summary>
+    <div class="more flat">${x.cont ? `<p style="margin:0">${esc(x.cont)}</p>` : ""}${x.ades ? `<p style="margin:0"><b>Adesivo:</b> ${esc(x.ades)}</p>` : ""}${x.coll ? `<p class="sub" style="margin:0;font-size:14px">Collegato a: ${esc(x.coll)}</p>` : ""}${x.note ? `<p class="warnt" style="margin:0;font-size:14px">${esc(x.note)}</p>` : ""}${RUB_INFO[x.rub] ? `<p class="sub" style="margin:0;font-size:13px">${esc(RUB_INFO[x.rub])}</p>` : ""}
+    ${editBlock("ist", x.row, x.raw, [
+      { f: "stato", label: "Stato", type: "seg", opts: STATI_S, val: x.stato },
+      { f: "cop", label: "Copertura (persone raggiunte)", type: "text", val: x.cop },
+      { f: "risp", label: "Risposte + voti", type: "text", val: x.risp },
+      { f: "usc", label: "Uscite", type: "text", val: x.usc },
+      { f: "note", label: "Note", type: "textarea", val: x.note }
+    ])}</div></details>`;
+}
+function vStorie() {
+  const t0 = today0(), S = DATA.ist, next = S.filter(x => x.date >= t0), past = S.filter(x => x.date < t0).reverse(), oggi = next.find(x => dayDiff(x.date) === 0);
+  let h = `<section class="sec"><h1>Storie</h1><p class="take">Una rubrica fissa per ogni giorno, 1-3 schermate e un solo adesivo. ${next.length ? (oggi ? "Oggi tocca a <b>" + esc(oggi.rub) + "</b>." : `La prossima è <b>${fmtShort(next[0].date)}</b> (${rel(next[0].date)}): ${esc(next[0].rub)}.`) : "Nessuna storia in programma."}</p>
+    <div class="chips"><span class="chip">lun Out now</span><span class="chip">mar Throwback</span><span class="chip">mer Bassi e Rosario</span><span class="chip">gio Out now + richieste</span><span class="chip">ven Crate digging</span><span class="chip">sab Risposte</span><span class="chip">dom Next up</span></div></section>`;
+  if (S.todo.length) h += `<section class="sec"><div class="sechead"><h2>Da fare una volta</h2><span class="count">${S.todo.length}</span></div><p class="sub" style="margin:0;font-size:14px">${S.todo.map(t => `<b style="color:var(--ink)">${esc(t.rub)}</b> (${esc(t.quando.toLowerCase())}): ${esc(t.cont)}`).join(" · ")}</p></section>`;
+  h += `<section class="sec"><div class="sechead"><h2>In programma</h2><span class="count">${next.length}</span></div><div class="card list">${next.map((x, i) => stoRow(x, i === 0 && !!oggi)).join("") || `<div class="empty">Niente in programma: aggiungi le righe nella scheda “Storie” del foglio.</div>`}</div></section>`;
+  if (past.length) h += `<details class="fold"><summary>Già passate (${past.length})</summary><div class="in"><div class="card list">${past.map(x => stoRow(x, false)).join("")}</div></div></details>`;
+  h += `<p class="sub" style="font-size:13px">Copertura, risposte e uscite da Business Suite (Insights → Contenuto → Storie), nella raccolta della domenica. Regole e fonti nel doc del progetto claude/piano-storie.md.</p>`;
+  return h;
+}
 
 /* ================= post foto ================= */
 const STATI_F = ["Da scattare", "Scattata", "Programmata", "Pubblicata"];
@@ -1703,7 +1747,7 @@ function setPalette(k) { try { localStorage.setItem("hub-palette", k); } catch (
 function setMode(m) { try { if (m === "auto") localStorage.removeItem("hub-theme"); else localStorage.setItem("hub-theme", m); } catch (e) {} if (m === "auto") document.documentElement.removeAttribute("data-hub-theme"); else document.documentElement.setAttribute("data-hub-theme", m); const b = document.getElementById("themebtn"); if (b && b._sync) b._sync(m); syncThemeColor(); }
 setTimeout(syncThemeColor, 0);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncThemeColor);
-const CAT_L = [["uscite", "Uscite e caricamenti", "Video del giorno, da segnare come pubblicati, da caricare su TikTok e YouTube"], ["post", "Post foto, Reddit e video Suono", "Oggi e domani, foto ancora da scattare"], ["scadenze", "Scadenze", "Registrazioni, scorta di video montati, obiettivi"], ["numeri", "Numeri della settimana", "Il promemoria della domenica sera"], ["promemoria", "Promemoria", "Quelli che scrivi nella scheda Promemoria del foglio"]];
+const CAT_L = [["uscite", "Uscite e caricamenti", "Video del giorno, da segnare come pubblicati, da caricare su YouTube"], ["post", "Post foto, Reddit e video Suono", "Oggi e domani, foto ancora da scattare"], ["scadenze", "Scadenze", "Registrazioni, scorta di video montati, obiettivi"], ["numeri", "Numeri della settimana", "Il promemoria della domenica sera"], ["promemoria", "Promemoria", "Quelli che scrivi nella scheda Promemoria del foglio"]];
 let SET = { cfg: null, push: null, err: "" };
 const hours = sel => Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === sel ? "selected" : ""}>${String(h).padStart(2, "0")}:00</option>`).join("");
 function vSet() {
@@ -1727,7 +1771,7 @@ function vSet() {
     <ol class="steps"><li>Copia l'indirizzo con il bottone qui sotto.</li><li>Dal PC apri Google Calendar → <b>Altri calendari</b> (+) → <b>Da URL</b>.</li><li>Incolla e premi <b>Aggiungi calendario</b>. Sul telefono compare da solo.</li></ol>
     <div><button class="btn primary" type="button" id="copyics" ${api ? "" : "disabled"}>Copia indirizzo del calendario</button></div><p class="sub" style="margin:0">L'indirizzo contiene la chiave del motore dati: non condividerlo.</p></div></section>`;
   h += `<section class="sec"><h2>Collegamento al foglio</h2><div class="card pad setrow"><div><b>${api ? "Collegata" : "Non collegata"}</b><div class="sub mono">${api ? esc(api.replace(/(\/s\/.{6}).+(.{4}\/exec)$/, "$1…$2")) : ""}</div></div><button class="btn" type="button" id="setlink">Cambia</button></div></section>`;
-  h += `<section class="sec"><h2>Didascalie</h2><div class="card pad setrow"><div><b>${CAPT ? Object.keys(CAPT.ig || {}).length + " Instagram · " + Object.keys(CAPT.tt || {}).length + " TikTok" : "Non ancora caricate"}</b><div class="sub">Dai documenti "Didascalie" su Drive${CAPT ? " · aggiornate " + fmtTime(CAPT.t) : ""}</div></div><button class="btn" type="button" id="capreload">Ricarica</button></div></section>`;
+  h += `<section class="sec"><h2>Didascalie</h2><div class="card pad setrow"><div><b>${CAPT ? Object.keys(CAPT.ig || {}).length + " Instagram e YouTube" : "Non ancora caricate"}</b><div class="sub">Dai documenti "Didascalie" su Drive${CAPT ? " · aggiornate " + fmtTime(CAPT.t) : ""}</div></div><button class="btn" type="button" id="capreload">Ricarica</button></div></section>`;
   return h;
 }
 async function setLoad() {
@@ -1757,7 +1801,7 @@ const afterSet = () => {
   const sl = $("#setlink"); if (sl) sl.onclick = () => window.hubSetup();
   const cr = $("#capreload"); if (cr) cr.onclick = () => { toast("Ricarico le didascalie…"); loadCaptions(true); };
 };
-const VIEWS = { impostazioni: vSet, oggi: vOggi, calendario: vCal, foto: vFoto, reddit: vReddit, suono: vSuono, registra: vReg, repertorio: vRep, dischi: vDis, numeri: vNum, check: vCheck, rete: vRete, condivisioni: vCond, account: vAcc, legenda: vLeg };
+const VIEWS = { impostazioni: vSet, oggi: vOggi, calendario: vCal, foto: vFoto, storie: vStorie, reddit: vReddit, suono: vSuono, registra: vReg, repertorio: vRep, dischi: vDis, numeri: vNum, check: vCheck, rete: vRete, condivisioni: vCond, account: vAcc, legenda: vLeg };
 const ALIAS = { altro: "dischi" };
 const IC = {
   oggi: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
@@ -1766,6 +1810,7 @@ const IC = {
   repertorio: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   dischi: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3a9 9 0 0 1 9 9"/>',
   foto: '<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  storie: '<circle cx="12" cy="12" r="9" stroke-dasharray="4 2.2"/><path d="m10 8.5 5 3.5-5 3.5z"/>',
   reddit: '<path d="M4 5.5h16v10.5H10l-4.5 3.5V16H4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/>',
   suono: '<path d="M3 12h3l2-6 3 12 3-9 2 6 1.5-3H21"/>',
   numeri: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
@@ -1780,7 +1825,7 @@ const IC = {
   copia: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'
 };
 const MENU = [
-  ["Pubblicazione", [["oggi", "Oggi"], ["calendario", "Calendario"], ["foto", "Post foto"], ["reddit", "Reddit"], ["suono", "Video Suono"], ["registra", "Ordine di registrazione"]]],
+  ["Pubblicazione", [["oggi", "Oggi"], ["calendario", "Calendario"], ["foto", "Post foto"], ["storie", "Storie"], ["reddit", "Reddit"], ["suono", "Video Suono"], ["registra", "Ordine di registrazione"]]],
   ["Brani", [["repertorio", "Repertorio"], ["dischi", "Dischi da scremare"]]],
   ["Analisi", [["numeri", "Numeri"], ["check", "Check del mix"]]],
   ["Persone", [["rete", "Rete · produttori"], ["condivisioni", "Condivisioni"], ["account", "Account da studiare"]]],
@@ -1790,6 +1835,7 @@ const MENU = [
 function menuCount(k) {
   if (k === "suono") return DATA.su.filter(x => x.date && !suDone(x) && dayDiff(x.date) <= 14).length || "";
   if (k === "reddit") return DATA.rd.filter(p => !["pubblicato", "rimosso", "saltato"].includes(norm(p.stato)) && dayDiff(p.date) <= 14).length || "";
+  if (k === "storie") return DATA.ist.filter(x => dayDiff(x.date) === 0 && norm(x.stato) === "da fare").length || "";
   if (k === "foto") return DATA.foto.filter(f => f.date >= today0() && norm(f.stato) !== "pubblicata").length || "";
   if (k === "repertorio") return DATA.rep.length;
   if (k === "dischi") return DATA.dis.filter(d => !d.asc).length || "";
@@ -1856,11 +1902,13 @@ function vOggi() {
       <div class="chips">${stChip(hero.stato)}${hero.basso ? `<span class="chip">${bassDot(hero.basso)}${esc(hero.basso)}</span>` : ""}${hero.outfit ? `<span class="chip">${outfitSw(hero.outfit)}${esc(hero.outfit)}</span>` : ""}${hero.noto ? `<span class="chip">${esc(hero.noto)}</span>` : ""}${hero.origine ? `<span class="chip ${norm(hero.origine) === "da verificare" ? "warn" : ""}">${esc(hero.origine)}</span>` : ""}${hero.prog ? `<span class="chip st-programmato">in programma su IG</span>` : ""}</div>
       ${hero.gancio && hero.gancio !== "?" ? `<div class="hook"><span class="label">Gancio a schermo</span>${esc(hero.gancio)}</div>` : ""}
       ${hero.perche ? `<div><p class="why clamp" id="herowhy">${esc(hero.perche)}</p><button class="linkbtn" type="button" id="herowhybtn">Leggi tutto</button></div>` : ""}
-      <p class="sub" style="font-size:13px">Instagram ${fmtShort(hero.date)} · TikTok e YouTube il giorno dopo (${fmtShort(pub)})</p>${heroCap(hero)}</section>`;
+      <p class="sub" style="font-size:13px">Instagram ${fmtShort(hero.date)} · YouTube il giorno dopo (${fmtShort(pub)})</p>${heroCap(hero)}</section>`;
   } else h += `<section class="card pad empty">Nessuna uscita futura in calendario.</section>`;
 
   const nf = DATA.foto.find(f => f.date >= t0);
   if (nf && dayDiff(nf.date) <= 14) h += `<a class="card fotonext" href="#foto"><span class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC.foto}</svg></span><span><b>Post foto ${dayDiff(nf.date) === 0 ? "oggi" : rel(nf.date)}</b> · ${esc(nf.tipo)}${nf.basso ? " · " + esc(nf.basso) : ""}<br><span class="sub">${fmtLong(nf.date)}${nf.ora ? " alle " + esc(nf.ora) : ""}</span></span>${fotoChip(nf)}</a>`;
+  const so = DATA.ist.find(x => dayDiff(x.date) === 0) || DATA.ist.find(x => x.date >= t0 && dayDiff(x.date) <= 7);
+  if (so) h += `<a class="card fotonext" href="#storie"><span class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC.storie}</svg></span><span><b>Storia ${dayDiff(so.date) === 0 ? "di oggi" : rel(so.date)}</b> · ${esc(so.rub)}<br><span class="sub">${esc(so.ades || so.cont)}</span></span>${stoChip(so)}</a>`;
   const ns = DATA.su.find(x => x.date && !suDone(x) && dayDiff(x.date) >= -3);
   if (ns && dayDiff(ns.date) <= 7) h += `<a class="card fotonext" href="#suono"><span class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC.suono}</svg></span><span><b>Video Suono ${dayDiff(ns.date) === 0 ? "oggi" : rel(ns.date)}</b> · ${esc(ns.idea)}<br><span class="sub">${esc(ns.linea || "linea da scegliere")}</span></span>${suChip(ns)}</a>`;
   const nr = DATA.rd.find(p => !["pubblicato", "rimosso", "saltato"].includes(norm(p.stato)) && dayDiff(p.date) >= -3);
@@ -1872,8 +1920,8 @@ function vOggi() {
     <a class="card tile" href="#dischi" style="text-decoration:none;color:inherit"><span class="label">Dischi da ascoltare</span><span class="big mono">${dis.filter(d => !d.asc).length}</span><span class="small">scremati ${disDone}/${dis.length} · ${reserveS} tier S in riserva</span></a>
   </section>`;
 
-  const late = all.filter(v => ["montato", "programmato", "pubblicato"].includes(norm(v.stato)) && platDate(v, "TikTok") <= t0 && (!v.tt || !v.yt));
-  if (late.length) h += `<section class="card pad" style="display:grid;gap:8px;border-left:4px solid var(--warn)"><b>Da caricare su TikTok o YouTube</b>${late.map(v => `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span>${esc(v.video)} <span class="sub" style="font-size:13px">· ${fmtShort(platDate(v, "TikTok"))}</span></span>${["TikTok", "YouTube"].filter(pl => !v[PL_KEY[pl]]).map(pl => `<button type="button" class="chip warn" data-quickpub="${v.src}|${v.row}|${PL_KEY[pl]}" data-key="${esc(v.video)}">Fatto su ${pl}</button>`).join("")}</div>`).join("")}</section>`;
+  const late = all.filter(v => ["montato", "programmato", "pubblicato"].includes(norm(v.stato)) && platDate(v, "YouTube") <= t0 && !v.yt);
+  if (late.length) h += `<section class="card pad" style="display:grid;gap:8px;border-left:4px solid var(--warn)"><b>Da caricare su YouTube</b>${late.map(v => `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span>${esc(v.video)} <span class="sub" style="font-size:13px">· ${fmtShort(platDate(v, "YouTube"))}</span></span>${["YouTube"].filter(pl => !v[PL_KEY[pl]]).map(pl => `<button type="button" class="chip warn" data-quickpub="${v.src}|${v.row}|${PL_KEY[pl]}" data-key="${esc(v.video)}">Fatto su ${pl}</button>`).join("")}</div>`).join("")}</section>`;
   const upcoming = next.slice(1, 9);
   h += `<div class="twocol"><section class="sec"><div class="sechead"><h2>In arrivo</h2><a href="#calendario" class="linkbtn" style="text-decoration:none">Tutto il calendario →</a></div><div class="card list">${upcoming.map(v => videoRow(v)).join("") || `<div class="empty">Niente in arrivo.</div>`}</div></section>`;
   h += `<div style="display:grid;gap:22px"><section class="sec"><h2>Appena usciti</h2><div class="card list">${past.map(v => videoRow(v, { noPast: true })).join("") || `<div class="empty">Ancora nessuno.</div>`}</div></section>`;
@@ -2273,7 +2321,7 @@ function vLeg() {
 }
 
 /* ================= Numeri ================= */
-const PLATS = ["Instagram", "TikTok", "YouTube"];
+const PLATS = ["Instagram", "YouTube"];
 const GOAL = 55;
 const nf1 = v => new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 }).format(v);
 const saltiTxt = v => `<span class="sv ${v <= GOAL ? "ok" : "no"}">${nf1(v)}%</span>`;
@@ -2352,7 +2400,7 @@ function vNum() {
     ${lastFolLine()}</section>`;
   h += goalPanel();
   const strips = ["Instagram", "YouTube"].map(hookStrip).filter(Boolean).join("");
-  if (strips) h += `<section class="sec"><div class="sechead"><h2>Salti per tipo di gancio</h2><span class="count">più a sinistra è meglio</span></div><div class="card pad" style="display:grid;gap:18px">${strips}<p class="sub" style="margin:0;font-size:12px">Ogni punto è un video, la tacca verticale colorata è la media del gruppo, la linea tratteggiata è il ${GOAL}%. TikTok non dà la percentuale di salti. Con pochi video è un'indicazione, non una conclusione.</p></div></section>`;
+  if (strips) h += `<section class="sec"><div class="sechead"><h2>Salti per tipo di gancio</h2><span class="count">più a sinistra è meglio</span></div><div class="card pad" style="display:grid;gap:18px">${strips}<p class="sub" style="margin:0;font-size:12px">Ogni punto è un video, la tacca verticale colorata è la media del gruppo, la linea tratteggiata è il ${GOAL}%. Con pochi video è un'indicazione, non una conclusione.</p></div></section>`;
   h += `<section class="sec"><div class="seg" id="segP">${PLATS.map(x => `<button type="button" data-p="${x}" aria-pressed="${x === p}">${x}<small>${DATA.stat.filter(s => s.plat === x).length}</small></button>`).join("")}</div>
     <p class="take">${sm == null ? `Per ${p} mancano ancora i salti: aggiungili nella colonna “Salti %” del foglio.` : `Su ${p}, in media, il <b>${nf1(sm)}%</b> delle persone scorre via all'inizio (su ${has("salti").length} video). L'obiettivo è stare sotto il <b>${GOAL}%</b>.`}</p>
     <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${tiles.map(([l, v, s]) => `<div class="card tile"><span class="label">${l}</span><span class="big mono">${v}</span><span class="small">${s}</span></div>`).join("")}</div></section>`;
@@ -2368,7 +2416,7 @@ function vNum() {
   }).join("") || `<div class="empty">Nessun video per ${p}.</div>`}</div></section>`;
   const brani = [...new Set(DATA.stat.filter(s => s.vis != null).sort((a, b) => (a.date || 0) - (b.date || 0)).map(s => s.brano))];
   const vmax = Math.max(1, ...DATA.stat.map(s => s.vis || 0));
-  h += `<section class="sec"><h2>Stesso brano, tre piattaforme</h2><div class="card pad trio">${brani.map(b => `<div><div class="bt">${esc(b)}</div><div class="bars">${PLATS.map(pl => { const s = DATA.stat.find(x => x.brano === b && x.plat === pl); return s && s.vis != null ? `<div class="bar"><span class="bl">${pl === "Instagram" ? "IG" : pl === "TikTok" ? "TT" : "YT"}</span><span class="track"><span class="fill" style="width:${(s.vis / vmax * 80).toFixed(1)}%"></span><span class="val">${fmtNum(s.vis)}</span></span></div>` : ""; }).join("")}</div></div>`).join("")}</div></section>`;
+  h += `<section class="sec"><h2>Stesso brano, Instagram e YouTube</h2><div class="card pad trio">${brani.map(b => `<div><div class="bt">${esc(b)}</div><div class="bars">${PLATS.map(pl => { const s = DATA.stat.find(x => x.brano === b && x.plat === pl); return s && s.vis != null ? `<div class="bar"><span class="bl">${pl === "Instagram" ? "IG" : "YT"}</span><span class="track"><span class="fill" style="width:${(s.vis / vmax * 80).toFixed(1)}%"></span><span class="val">${fmtNum(s.vis)}</span></span></div>` : ""; }).join("")}</div></div>`).join("")}</div></section>`;
   // promozioni
   const pr = DATA.promo;
   if (pr.length) h += `<section class="sec"><div class="sechead"><h2>Promozioni</h2><span class="count">${fmtEur(sum(pr.map(x => x.spesi || 0)))} in tutto</span></div><div class="card list">${pr.map(x => { const cpf = x.follow > 0 && x.spesi != null ? x.spesi / x.follow : null; return `<details class="x"><summary class="person" style="display:grid"><div class="t"><b>${esc(x.brano)}</b><span class="sub" style="font-size:13px">${esc(x.plat)} · ${esc(x.inizio)} · ${esc(x.obiettivo)}</span>${x.stato ? `<span class="chip">${esc(x.stato)}</span>` : ""}</div><div style="font-size:14px">${x.spesi != null ? fmtEur(x.spesi) : "–"} spesi · ${x.follow != null ? fmtNum(x.follow) : "–"} follow${cpf != null ? ` · <span class="sv ${cpf <= 3 ? "ok" : "no"}">${fmtEur(cpf)} a follow</span>` : ""}</div></summary><div class="more flat"><dl class="kv">${[["Pubblico", x.pubblico], ["Visualizzazioni", x.vis != null ? fmtNum(x.vis) : ""], ["Riproduzioni 3 s", x.r3 != null ? fmtNum(x.r3) : ""], ["Visite profilo", x.visite != null ? fmtNum(x.visite) : ""], ["Note", x.note]].filter(z => z[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div></details>`; }).join("")}</div><p class="sub" style="font-size:12px;margin:0">Costo per follow: euro spesi diviso follow. Sopra i 3 € non conviene ripeterla.</p></section>`;
@@ -2399,7 +2447,7 @@ const numTxt = v => v == null ? "" : String(v).replace(".", ",");
 function lastFolLine() {
   const ob = DATA.obi; if (!ob.log.length) return "";
   const r = ob.log[ob.log.length - 1];
-  return `<p class="sub" style="margin:0;font-size:14px">Ultimo registro follower: <b style="color:var(--ink)">${esc(r[0])}</b> · Instagram ${esc(r[1] || "–")} · TikTok ${esc(r[2] || "–")} · YouTube ${esc(r[3] || "–")}${r[4] ? ` · totale <b style="color:var(--ink)">${esc(r[4])}</b>` : ""}</p>`;
+  return `<p class="sub" style="margin:0;font-size:14px">Ultimo registro follower: <b style="color:var(--ink)">${esc(r[0])}</b> · Instagram ${esc(r[1] || "–")} · YouTube ${esc(r[3] || "–")}${r[4] ? ` · totale <b style="color:var(--ink)">${esc(r[4])}</b>` : ""}</p>`;
 }
 function statOptions() {
   const lim = today0(); lim.setDate(lim.getDate() + 1);
@@ -2411,7 +2459,6 @@ function statOptions() {
 const STAT_F = [["durata", "Durata (s)"], ["gparole", "Gancio (parole)"], ["vis", "Visualizzazioni"], ["cop", "Copertura"], ["salti", "Salti %"], ["tempo", "Tempo medio (s)"], ["like", "Like"], ["comm", "Commenti"], ["cond", "Condivisioni"], ["salv", "Salvataggi"], ["follow", "Follow"]];
 const HINT = {
   Instagram: "Dal reel su Edits: Salti % è la “percentuale di salti”; Copertura sono gli account raggiunti.",
-  TikTok: "Da TikTok Studio: per i Salti % guarda il grafico di mantenimento al secondo 3 e scrivi quanti se ne sono andati.",
   YouTube: "Da YouTube Studio: scrivi “Ha continuato a guardare”, i salti li calcolo io (100 meno quel numero)."
 };
 function openStat(plat, brano) {
@@ -2432,7 +2479,7 @@ function drawStatForm() {
   let dflt = ex && ex.date ? ex.date : o && o.date ? new Date(o.date) : today0();
   if (!ex && o && o.date && SF.plat !== "Instagram" && o.k.startsWith("c-")) { dflt = new Date(o.date); dflt.setDate(dflt.getDate() + 1); }
   const gtipo = ex ? ex.gtipo : sib ? sib.gtipo : "";
-  const nextId = () => { const pre2 = SF.plat === "Instagram" ? "IG" : SF.plat === "TikTok" ? "TT" : "YT"; const n = Math.max(0, ...DATA.stat.filter(s => s.id.startsWith(pre2 + "-")).map(s => parseInt(s.id.split("-")[1], 10) || 0)) + 1; return pre2 + "-" + String(n).padStart(2, "0"); };
+  const nextId = () => { const pre2 = SF.plat === "Instagram" ? "IG" : "YT"; const n = Math.max(0, ...DATA.stat.filter(s => s.id.startsWith(pre2 + "-")).map(s => parseInt(s.id.split("-")[1], 10) || 0)) + 1; return pre2 + "-" + String(n).padStart(2, "0"); };
   const fields = STAT_F.filter(([k]) => !(k === "cop" && SF.plat !== "Instagram")).map(([k, l]) => {
     const lab = k === "salti" && SF.plat === "YouTube" ? "Ha continuato a guardare %" : k === "follow" && SF.plat === "YouTube" ? "Iscritti" : l;
     return `<label class="ef"><span>${lab}</span><input type="text" inputmode="decimal" data-sf="${k}" value="${esc(pre(k))}" autocomplete="off"></label>`;
@@ -2465,7 +2512,7 @@ async function saveStat(btn) {
   const width = Math.max(DATA.stat.width || 0, ...Object.values(c).map(i => i + 1));
   const rowVals = Array(width).fill(null);
   const put = (k, v) => { if (c[k] >= 0 && v !== undefined && v !== null) rowVals[c[k]] = v; };
-  const pre2 = SF.plat === "Instagram" ? "IG" : SF.plat === "TikTok" ? "TT" : "YT";
+  const pre2 = SF.plat === "Instagram" ? "IG" : "YT";
   const id = ex ? ex.id : pre2 + "-" + String(Math.max(0, ...DATA.stat.filter(s => s.id.startsWith(pre2 + "-")).map(s => parseInt(s.id.split("-")[1], 10) || 0)) + 1).padStart(2, "0");
   put("id", id); put("data", isoToIt(val("data"))); put("plat", SF.plat); put("brano", safeTxt(brano)); put("artista", safeTxt(artista || ""));
   Object.entries(nums).forEach(([k, v]) => put(k, v));
@@ -2506,7 +2553,6 @@ function drawFolForm() {
     <div class="edit" style="border:0;padding:0"><div class="efields">
       <label class="ef"><span>Data</span><input type="date" data-ff="data" value="${dToIso(today0())}"></label>
       <label class="ef"><span>Instagram</span><input type="text" inputmode="numeric" data-ff="ig" placeholder="${esc(last[1] || "")}"></label>
-      <label class="ef"><span>TikTok</span><input type="text" inputmode="numeric" data-ff="tt" placeholder="${esc(last[2] || "")}"></label>
       <label class="ef"><span>YouTube</span><input type="text" inputmode="numeric" data-ff="yt" placeholder="${esc(last[3] || "")}"></label>
       <label class="ef wide"><span>Note</span><input type="text" data-ff="note"></label>
     </div></div>
@@ -2515,8 +2561,10 @@ function drawFolForm() {
 }
 async function saveFol(btn) {
   const box = $("#folform"); const v = k => box.querySelector(`[data-ff="${k}"]`).value.trim();
-  const d = isoToIt(v("data")), ig = nIt(v("ig")), tt = nIt(v("tt")), yt = nIt(v("yt"));
-  if (!d || ig == null || tt == null || yt == null) { toast("Servono la data e tutti e tre i numeri.", true); return; }
+  const d = isoToIt(v("data")), ig = nIt(v("ig")), yt = nIt(v("yt"));
+  if (!d || ig == null || yt == null) { toast("Servono la data e i numeri di Instagram e YouTube.", true); return; }
+  /* TikTok abbandonato (D-10): si ripete l'ultimo numero, così il totale del foglio resta coerente */
+  const lastLog = DATA.obi.log[DATA.obi.log.length - 1] || [], tt = nIt(String(lastLog[2] || "")) ?? "";
   if (!mcp) { toast(WERR.no_mcp, true); return; }
   const ob = DATA.obi; if (!ob.logRow0) { toast("Non trovo il registro follower nella scheda Obiettivi.", true); return; }
   const row = ob.logLast + 1;
