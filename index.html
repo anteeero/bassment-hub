@@ -905,8 +905,10 @@ function parseSeason(rows, n) {
 }
 /* ---------- valutazione dei brani (D-11, scheda Repertorio colonne S-Y) ---------- */
 const VAL_COLS = { spot: "Ascolti Spotify", riff: "Basso = riff", storia: "Storia", gusto: "Gusto", breve: "Reel brevi", stima: "Stima Claude" };
-/* pesi rivisti il 10/12/2026: basso = riff 3, notorietà 3, gusto 2, storia 1, reel brevi +5. Massimo 50 */
-const VAL_MAX = 50, VAL_W = { riff: 3, noto: 3, storia: 1, gusto: 2 }, VAL_BREVE = 5;
+/* pesi rivisti il 18/12/2026 (Andrea): massimo 100. Basso = riff 6, gusto 6, notorietà 4, storia 2, reel brevi +10 */
+const VAL_MAX = 100, VAL_W = { riff: 6, noto: 4, storia: 2, gusto: 6 }, VAL_BREVE = 10;
+/* tier dal punteggio finale (18/12/2026): S da 76, A da 66, B da 56, C da 46, sotto D. Senza punteggio completo resta il tier scritto a mano */
+const scoreTier = x => x >= 76 ? "S" : x >= 66 ? "A" : x >= 56 ? "B" : x >= 46 ? "C" : "D";
 const numIt = s => { let t = String(s ?? "").trim(); if (!t) return null; if (t.includes(",")) t = t.replace(/\./g, "").replace(",", "."); const x = Number(t); return isFinite(x) ? x : null; };
 /* notorietà continua su scala logaritmica: 1 mln = 1, ~6 mln = 2, ~30 mln = 3, ~180 mln = 4, 1 mld = 5 */
 function notoDa(spot) { const v = numIt(spot); if (v === null) return null; return Math.round(Math.min(5, Math.max(1, 1 + 4 * Math.log10(Math.max(v, 1)) / 3)) * 10) / 10; }
@@ -1078,7 +1080,7 @@ let RAW = Object.assign({}, SNAP);
 const ui = { repSort: "punteggio", repBreve: "tutti", calPlat: "Instagram", repSuono: "tutti", disQ: "", disSt: "daascoltare", disPi: "tutte", plat: "Instagram", season: 1, calF: "tutti", calQ: "", repQ: "", repTier: "tutti", repWhere: "tutti", repGen: "tutti", repShown: 60 };
 try { const s = JSON.parse(localStorage.getItem("registro-ui") || "{}"); Object.assign(ui, s, { repShown: 60 }); } catch (e) {}
 function saveUi() { try { localStorage.setItem("registro-ui", JSON.stringify({ calPlat: ui.calPlat, season: ui.season, calF: ui.calF, repTier: ui.repTier, repWhere: ui.repWhere, repGen: ui.repGen, repSuono: ui.repSuono, repSort: ui.repSort, repBreve: ui.repBreve, plat: ui.plat, disSt: ui.disSt, disPi: ui.disPi })); } catch (e) {} }
-if (!["S", "A", "B", "C", "?", "tutti"].includes(ui.repTier)) ui.repTier = "tutti";
+if (!["S", "A", "B", "C", "D", "?", "tutti"].includes(ui.repTier)) ui.repTier = "tutti";
 if (!["punteggio", "tier"].includes(ui.repSort)) ui.repSort = "punteggio";
 if (!["tutti", "brevi", "davalutare"].includes(ui.repBreve)) ui.repBreve = "tutti";
 if (!["Instagram", "YouTube"].includes(ui.calPlat)) ui.calPlat = "Instagram";
@@ -1252,7 +1254,7 @@ function valBox(r) {
     <div class="vscore"><b data-vscore>${r.score !== null ? fmtN(r.score) : r.parz ? fmtN(r.parz) + "+" : "–"}</b><span>/ ${VAL_MAX}</span><small data-vmiss>${r.manca.length ? "manca: " + esc(r.manca.join(", ")) : ""}</small></div>
     ${sl("riff", "Basso = riff", VAL_W.riff, r.riff, 0.1, "1 accompagnamento · 5 il brano si riconosce dal solo basso")}
     ${sl("storia", "Storia", VAL_W.storia, r.storia, 0.1, "1 niente da raccontare · 5 nome-icona verificato")}
-    ${sl("gusto", "Gusto", VAL_W.gusto, r.gusto, 0.1, "S = 4-5 · A = 3-4 · B = 2 · C = 1")}
+    ${sl("gusto", "Gusto", VAL_W.gusto, r.gusto, 0.1, "1 non mi dice niente · 5 lo adoro")}
     <div class="vsl"><span class="vh"><b>Notorietà</b> <small>peso ${VAL_W.noto}</small><output data-vnoto="${n5 ?? ""}">${n5 != null ? fmtN(n5) : "–"}</output></span>
       <label class="ef" style="margin-top:2px"><span>Ascolti Spotify (milioni)</span><input type="text" inputmode="decimal" data-f="spot" data-orig="${esc(r.spot)}" value="${esc(r.spot)}" placeholder="es. 12,5"></label>
       <span class="vt">scala continua: 1 mln = 1 · 6 mln = 2 · 30 mln = 3 · 180 mln = 4 · 1 mld = 5</span></div>
@@ -1272,6 +1274,15 @@ function valLive(box) {
   const bv = box.querySelector('input[data-f="breve"]'); if (bv && bv.checked) tot += VAL_BREVE;
   box.querySelector("[data-vscore]").textContent = miss.length ? (tot ? fmtN(tot) + "+" : "–") : fmtN(tot);
   box.querySelector("[data-vmiss]").textContent = miss.length ? "manca: " + miss.join(", ") : "";
+  return miss.length ? null : Math.round(tot * 10) / 10;
+}
+/* dopo una modifica alla valutazione: se il punteggio è completo e cambia fascia, aggiorna anche il tier */
+function tierPush(blk, ch) {
+  if (!blk.classList.contains("valbox")) return "";
+  const tot = valLive(blk); if (tot === null) return "";
+  const t = scoreTier(tot), cur = blk.parentElement && blk.parentElement.querySelector('.seg[data-f="tier"] .on');
+  if (cur && cur.dataset.v === t) return "";
+  ch.push(["tier", t]); return ", tier " + t;
 }
 document.addEventListener("pointerdown", e => { const x = e.target.closest && e.target.closest('.valbox input[type="range"]'); if (x) x.dataset.touched = "1"; }, true);
 document.addEventListener("keydown", e => { const x = e.target.closest && e.target.closest('.valbox input[type="range"]'); if (x) x.dataset.touched = "1"; }, true);
@@ -1284,7 +1295,7 @@ document.addEventListener("pointerup", e => valConfirm(e.target.closest && e.tar
 document.addEventListener("keyup", e => { if (e.key === "Enter" || e.key === " ") valConfirm(e.target.closest && e.target.closest('.valbox input[type="range"]')); }, true);
 function repEdit(r) {
   return valBox(r) + archBox(r) + editBlock("rep", r.row, r.brano, [
-    { f: "tier", label: "Tier (si imposta da solo col Gusto)", type: "seg", opts: ["", "S", "A", "B", "C"], val: r.tierRaw, labels: { "": "Senza" } },
+    { f: "tier", label: "Tier (si calcola dal punteggio: S 76+, A 66+, B 56+, C 46+, sotto D)", type: "seg", opts: ["", "S", "A", "B", "C", "D"], val: r.tierRaw, labels: { "": "Senza" } },
     { f: "suono", label: "Suono", type: "seg", opts: [""].concat(SUONI), val: r.suono, labels: { "": "Da assegnare" } },
     { f: "stato", label: "Stato", type: "seg", opts: STATI_R, val: r.stato },
     { f: "noto", label: "Notorietà", type: "seg", opts: ["", "Noto", "Chicca"], val: r.noto, labels: { "": "—" } },
@@ -1304,7 +1315,7 @@ function disEdit(d) {
 }
 /* ---------- dal disco al Repertorio ---------- */
 const REP_SHEET_ID = 2090909674;
-const T_PRIO = { S: 901, A: 902, B: 903, C: 904 };
+const T_PRIO = { S: 901, A: 902, B: 903, C: 904, D: 905 };
 const suonoFrom = s => /fretless|gustavo/i.test(s) ? "Fretless" : /synth/i.test(s) ? "Bass synth" : /distort|fuzz/i.test(s) ? "Distorto" : /\bclean\b|pulit/i.test(s) ? "Clean" : "";
 function parseBrani(text) {
   const parts = []; let depth = 0, cur = "";
@@ -1431,8 +1442,6 @@ function ordEdit(x) {
     { f: "video", label: "Video girato", type: "bool", val: x.video }
   ]);
 }
-/* Gusto -> tier: S = 4-5, A = 3-4, B = 2, C = 1 (conversione di Andrea, 10/12/2026) */
-const gustoTier = g => g >= 4 ? "S" : g >= 3 ? "A" : g >= 2 ? "B" : "C";
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest(".seg button"); if (!b) return;
   const seg = b.closest(".seg"), blk = seg.closest(".edit"); if (!blk || b.classList.contains("on")) return;
@@ -1453,10 +1462,7 @@ document.addEventListener("change", e => {
     el.dataset.saved = "1";
     blk.classList.add("busy");
     const ch = [[el.dataset.f, Number(el.value)]]; if (blk.dataset.stima) { ch.push(["stima", false]); delete blk.dataset.stima; } let lab = blk.dataset.key + " → " + FLABEL[el.dataset.f] + ": " + fmtN(Number(el.value));
-    if (el.dataset.f === "gusto") {
-      const t = gustoTier(Number(el.value)), cur = blk.parentElement && blk.parentElement.querySelector('.seg[data-f="tier"] .on');
-      if (!cur || cur.dataset.v !== t) { ch.push(["tier", t]); lab += ", tier " + t; }
-    }
+    lab += tierPush(blk, ch);
     doWrite(blk.dataset.src, +blk.dataset.row, blk.dataset.key, ch, lab);
     return;
   }
@@ -1464,7 +1470,8 @@ document.addEventListener("change", e => {
     const val = el.type === "checkbox" ? el.checked : el.value;
     const dirty = [...blk.querySelectorAll("[data-orig]")].filter(x => x.value !== x.dataset.orig).map(x => [x.dataset.f, x.value]);
     blk.classList.add("busy");
-    doWrite(blk.dataset.src, +blk.dataset.row, blk.dataset.key, dirty.concat([[el.dataset.f, val]]), blk.dataset.key + " → " + FLABEL[el.dataset.f] + ": " + (el.type === "checkbox" ? (val ? "sì" : "no") : (el.selectedOptions[0] ? el.selectedOptions[0].textContent : val)));
+    const ch = dirty.concat([[el.dataset.f, val]]), extra = el.dataset.f === "breve" ? tierPush(blk, ch) : "";
+    doWrite(blk.dataset.src, +blk.dataset.row, blk.dataset.key, ch, blk.dataset.key + " → " + FLABEL[el.dataset.f] + ": " + (el.type === "checkbox" ? (val ? "sì" : "no") : (el.selectedOptions[0] ? el.selectedOptions[0].textContent : val)) + extra);
   }
 });
 document.addEventListener("input", e => {
@@ -1476,7 +1483,7 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("click", e => {
   const sb = e.target.closest && e.target.closest("[data-savetext]");
-  if (sb) { const blk = sb.closest(".edit"); const ch = [...blk.querySelectorAll("[data-orig]")].filter(x => x.value !== x.dataset.orig).map(x => [x.dataset.f, x.value]); if (!ch.length) return; blk.classList.add("busy"); doWrite(blk.dataset.src, +blk.dataset.row, blk.dataset.key, ch, blk.dataset.key + " → " + ch.map(c => FLABEL[c[0]]).join(", ")); return; }
+  if (sb) { const blk = sb.closest(".edit"); const ch = [...blk.querySelectorAll("[data-orig]")].filter(x => x.value !== x.dataset.orig).map(x => [x.dataset.f, x.value]); if (!ch.length) return; let extra = ""; const sp = ch.find(c => c[0] === "spot"); if (sp && blk.classList.contains("valbox")) { const vn = blk.querySelector("[data-vnoto]"); vn.dataset.vnoto = notoDa(sp[1]) ?? ""; extra = tierPush(blk, ch); } blk.classList.add("busy"); doWrite(blk.dataset.src, +blk.dataset.row, blk.dataset.key, ch, blk.dataset.key + " → " + ch.filter(c => c[0] !== "tier").map(c => FLABEL[c[0]]).join(", ") + extra); return; }
   const qp = e.target.closest && e.target.closest("[data-quickpub]");
   if (qp) { e.preventDefault(); e.stopPropagation(); const [src, row, pf] = qp.dataset.quickpub.split("|"); qp.disabled = true; qp.textContent = "Salvo…"; if (pf) doWrite(src, +row, qp.dataset.key, [[pf, true]], qp.dataset.key + " → " + FLABEL[pf]); else doWrite(src, +row, qp.dataset.key, [["stato", "Pubblicato"]], qp.dataset.key + " → Pubblicato"); }
 }, true);
@@ -1986,7 +1993,7 @@ AFTER.calendario = () => {
 };
 let calScrolled = false;
 
-const TIERS = ["S", "A", "B", "C", "?"];
+const TIERS = ["S", "A", "B", "C", "D", "?"];
 const SUONI = ["Clean", "Distorto", "Bass synth", "Fretless"];
 function repWhere(r) {
   if (DATA.byTitle.has(norm(r.brano))) return "calendario";
