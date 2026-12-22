@@ -400,6 +400,18 @@ details.filtri > .filters { padding-top: 6px; }
 @media (min-width: 860px) { .chart2 { grid-template-columns: 1fr 1fr; align-items: start; } }
 .sv { font-family: var(--f-mono); }
 .sv.ok { color: var(--ok); } .sv.no { color: var(--warn); }
+/* pagella dei video */
+.pag { display: grid; gap: 12px; }
+.pag .pt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 15px; }
+.pv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; font-size: 14px; align-items: baseline; }
+.pv .mono { font-weight: 600; } .pv .mono.su { color: var(--ok); } .pv .mono.giu { color: var(--warn); }
+.pv small { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
+.pbar { grid-column: 1 / -1; position: relative; height: 8px; border-radius: 4px; background: var(--sunk); margin: 4px 0 2px; }
+.pbar i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: color-mix(in srgb, var(--muted) 38%, var(--sunk)); }
+.pbar b { position: absolute; top: -3px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--muted); border: 2px solid var(--surface); box-sizing: border-box; }
+.pbar b.su { background: var(--ok); } .pbar b.giu { background: var(--warn); }
+.chip.pg-su { color: var(--ok); border-color: currentColor; } .chip.pg-giu { color: var(--warn); border-color: currentColor; }
+.pag .pspinta { font-size: 13px; padding: 9px 11px; border-radius: 9px; background: var(--sunk); }
 
 /* ---------- ricerca ---------- */
 .overlay { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: grid; grid-template-rows: auto 1fr; }
@@ -2048,10 +2060,10 @@ let vaiA = null;
 document.addEventListener("click", e => {
   const a = e.target.closest && e.target.closest("[data-vai]"); if (!a) return;
   e.preventDefault();
-  const [sez, k, tab] = a.dataset.vai.split("|");
+  const [sez, k, tab, plat] = a.dataset.vai.split("|");
   vaiA = k ? { view: sez, k } : null;
   if (sez === "calendario" && k) { ui.season = +k.split("-")[1].slice(1) || ui.season; ui.calF = "tutti"; ui.calQ = ""; calScrolled = true; }
-  if (sez === "numeri" && tab) ui.numTab = tab;
+  if (sez === "numeri" && tab) { ui.numTab = tab; if (plat) ui.plat = plat; }
   if (sez === "piano" && k) { ui.paF = (DATA.pa.find(x => "pa-" + x.row === k) || { gr: "dafare" }).gr; ui.paChi = "tutti"; }
   if (view === sez) { render(); if (!k) scrollTo(0, 0); } else location.hash = sez;
 });
@@ -2111,6 +2123,9 @@ function cose(tutte) {
   if (lfd && dayDiff(lfd) <= -7) add("fol", 3, "numeri", "Registra i follower", `ultimo dato di ${-dayDiff(lfd)} giorni fa`, "numeri||follower", [{ apri: "fol", l: "Inserisci" }]);
   const senza = DATA.all.filter(v => igFase(v) === "pubblicato" && dayDiff(v.date) <= -3 && dayDiff(v.date) >= -30).flatMap(v => PLATS.filter(pl => (pl === "Instagram" || v.yt) && !DATA.stat.some(s => s.plat === pl && norm(s.brano) === norm(v.video) && s.vis != null)).map(pl => v.video + (pl === "Instagram" ? " (IG)" : " (YT)")));
   if (senza.length) add("num" + senza.length, 3, "numeri", senza.length === 1 ? "Mancano i numeri di un video" : `Mancano i numeri di ${senza.length} video`, senza.join(", "), "numeri||video");
+  /* numeri presi troppo presto: la pagella diventa definitiva dopo 7 giorni (3 su YouTube) */
+  const pagV = DATA.stat.filter(s => PAG_GG[s.plat] && s.vis != null && s.date && dayDiff(s.date) <= -PAG_GG[s.plat] && dayDiff(s.date) >= -14 && ageDays(s) != null && ageDays(s) < PAG_GG[s.plat]);
+  if (pagV.length) add("pag" + pagV.map(s => s.id).join(), 3, "numeri", pagV.length === 1 ? `Chiudi la pagella di ${pagV[0].brano}` : `Chiudi le pagelle di ${pagV.length} video`, "servono i numeri di adesso: " + pagV.map(s => `${taglia(s.brano, 24)} (${s.plat === "YouTube" ? "YT" : "IG"})`).join(", "), `numeri|n-${pagV[0].row}|video|${pagV[0].plat}`);
   const pf = DATA.promo.filter(x => promoFinita(x) && x.spesi > 0 && x.follow == null);
   if (pf.length) add("promo" + pf.map(x => x.id).join(), 3, "numeri", `Mancano i follow finali di ${pf.map(x => x.id + " " + x.brano).join(", ")}`, "in Business Suite, “Visualizza risultati”", `numeri|pr-${pf[0].id}|promo`);
   const k = DATA.rk.lastAny; if (k && dayDiff(k.date) <= -10 && DATA.rd.some(p => !rdChiuso(p))) add("karma", 3, "reddit", "Registra il karma di Reddit", `ultimo dato di ${-dayDiff(k.date)} giorni fa`, "reddit");
@@ -2183,7 +2198,7 @@ function vOggi() {
   const ag = agenda(14);
   h += `<div class="twocol"><section class="sec"><div class="sechead"><h2>Prossimi 14 giorni</h2><a href="#calendario" class="linkbtn" style="text-decoration:none">Calendario →</a></div><div class="card list">${ag || `<div class="empty">Niente in programma.</div>`}</div></section>`;
   const lastBy = PLATS.map(p => DATA.stat.filter(s => s.plat === p && s.date && s.vis != null).sort((a, b) => a.date - b.date).pop()).filter(Boolean);
-  h += lastBy.length ? `<section class="sec"><div class="sechead"><h2>Ultimi numeri</h2><a href="#numeri" data-vai="numeri||video" class="linkbtn" style="text-decoration:none">Tutti →</a></div><div class="card list">${lastBy.map(s => `<div class="person"><div class="t"><b>${esc(s.plat)}</b><span class="sub" style="font-size:13px">${esc(s.brano)} · ${fmtShort(s.date)}</span></div><div style="font-size:14px"><span class="sv">${fmtNum(s.vis)}</span> visualizzazioni${s.salti != null ? ` · salti ${saltiTxt(s.salti)}` : ""}${s.follow != null ? ` · ${fmtNum(s.follow)} follow` : ""}</div>${s.inb ? `<p class="sub" style="font-size:13px">${esc(s.inb)}</p>` : ""}</div>`).join("")}</div></section>` : "<div></div>";
+  h += lastBy.length ? `<section class="sec"><div class="sechead"><h2>Ultime pagelle</h2><a href="#numeri" data-vai="numeri||video" class="linkbtn" style="text-decoration:none">Tutte →</a></div><div class="card list">${lastBy.map(s => { const p = pagella(s); return `<a class="person" style="text-decoration:none;color:inherit" href="#numeri" data-vai="numeri|n-${s.row}|video|${s.plat}"><div class="t"><b>${esc(s.brano)}</b><span class="sub" style="font-size:13px">${esc(s.plat)} · ${fmtShort(s.date)}</span></div><div style="font-size:14px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center">${pagChip(p)}${p.esito != null ? `<span>${pagFrase(p)}</span>` : ""}</div><div class="sub" style="font-size:13px"><span class="sv">${fmtNum(s.vis)}</span> visualizzazioni${s.salti != null ? ` · salti <span class="sv">${nf1(s.salti)}%</span>` : ""}${s.follow != null ? ` · ${fmtNum(s.follow)} ${s.plat === "YouTube" ? (s.follow === 1 ? "iscritto" : "iscritti") : "follow"}` : ""}${p.spinte.length ? " · spinto da una Storia" : ""}</div></a>`; }).join("")}</div></section>` : "<div></div>";
   return h + `</div>`;
 }
 AFTER.oggi = () => { drawPromForm(); drawFolForm(); };
@@ -2884,6 +2899,76 @@ const DEADLINE = new Date(2027, 0, 24);
 const PROMO_MESE = 50; /* D-01: 50 € al mese */
 const ageDays = r => { const u = pdate(r.agg); return r.date && u ? Math.max(0, Math.round((u - r.date) / 86400000)) : null; };
 const pctSeen = r => r.tempo != null && r.durata ? r.tempo / r.durata * 100 : null;
+/* ---------- pagella: ogni video contro il tuo solito ----------
+   Solito = la metà centrale degli ultimi video della stessa piattaforma (dal 25° al 75° percentile).
+   Chi è stato spinto da una Storia di altri si confronta solo con gli altri spinti: quelle visite gonfiano le
+   visualizzazioni e alzano i salti. Le promozioni si tolgono dal conto quando la riga dice che le comprende. */
+const PAG_GG = { Instagram: 7, YouTube: 3 }, PAG_N = 10, PAG_MIN = 4;
+const conPromo = s => !/solo organico/i.test(s.agg) && (/(include|comprende|comprese) (la |le )?promo/i.test(s.agg) || /^totale con promozione/i.test(s.note));
+const promoDi = (plat, brano) => DATA.promo.filter(x => x.plat === plat && norm(x.brano) === norm(brano) && x.vis > 0);
+const spinteDi = s => s.plat !== "Instagram" ? [] : [...new Set(DATA.cond.filter(c => c.plat === "Instagram" && /^storia/i.test(c.tipo) && norm(c.video) === norm(s.brano)).map(c => (/@[\w.]+/.exec(c.acc) || [c.acc])[0]))];
+function pagDati(s) {
+  const P = conPromo(s) ? promoDi(s.plat, s.brano) : [], meno = (v, k) => v == null ? null : Math.max(0, v - (sum(P.map(x => x[k] || 0)) || 0));
+  return { s, P, spinte: spinteDi(s), vis: meno(s.vis, "vis"), follow: meno(s.follow, "follow"), salti: s.vis != null && s.vis < 100 ? null : s.salti };
+}
+const quant = (a, q) => { const b = a.slice().sort((x, y) => x - y), i = (b.length - 1) * q, j = Math.floor(i); return b[j] + (b[Math.min(j + 1, b.length - 1)] - b[j]) * (i - j); };
+function pagella(s) {
+  const me = pagDati(s), spinto = me.spinte.length > 0;
+  const altri = DATA.stat.filter(x => x.plat === s.plat && x !== s && x.date && x.vis != null).map(pagDati).filter(x => (x.spinte.length > 0) === spinto)
+    .sort((a, b) => Math.abs(a.s.date - s.date) - Math.abs(b.s.date - s.date));
+  const voce = (k, segno) => {
+    const v = me[k], A = altri.filter(x => x[k] != null).slice(0, PAG_N).map(x => x[k]);
+    if (v == null || A.length < PAG_MIN) return { k, v, n: A.length, e: null };
+    /* margine: con numeri piccoli un follow o mezzo punto in più non vogliono dire niente */
+    const a = quant(A, 0.25), b = quant(A, 0.75), med = quant(A, 0.5), oltre = k === "follow" ? Math.abs(v - med) > 1 : k === "salti" ? v >= b + 1 || v <= a - 1 : v >= b * 1.05 || v <= a * 0.95;
+    return { k, v, n: A.length, a, b, lo: Math.min(v, ...A), hi: Math.max(v, ...A), e: !oltre ? 0 : v > b ? segno : v < a ? -segno : 0 };
+  };
+  const V = { salti: voce("salti", -1), vis: voce("vis", 1), follow: voce("follow", 1) }, nota = Object.values(V).some(x => x.e != null);
+  const gg = ageDays(s), presto = gg != null && gg < PAG_GG[s.plat];
+  /* visualizzazioni e follow possono solo salire: finché è presto, essere sotto non conta */
+  if (presto) [V.vis, V.follow].forEach(x => { if (x.e < 0) { x.e = 0; x.sale = true; } });
+  /* i salti contano il doppio; se mancano, contano di più le visualizzazioni */
+  const tot = (V.salti.e || 0) * 2 + (V.vis.e || 0) * (V.salti.e == null ? 2 : 1) + (V.follow.e || 0);
+  return { s, V, P: me.P, spinte: me.spinte, n: altri.length, presto, gg, esito: !nota ? null : tot >= 2 ? 1 : tot <= -2 ? -1 : 0 };
+}
+const PAG_L = { "1": ["pg-su", "Sopra il solito", "Per ora sopra"], "0": ["", "Nel solito", "Provvisoria"], "-1": ["pg-giu", "Sotto il solito", "Per ora sotto"] };
+const pagChip = p => p.esito == null ? "" : `<span class="chip ${PAG_L[p.esito][0]}">${PAG_L[p.esito][p.presto ? 2 : 1]}</span>`;
+function pagFrase(p) {
+  const { salti, vis, follow } = p.V, isc = p.s.plat === "YouTube" ? "iscritti" : "follow", F = [];
+  if (salti.e) F.push(salti.e > 0 ? "trattiene di più" : "trattiene di meno");
+  if (vis.e) F.push(vis.e > 0 ? "più visto" : "meno visto");
+  if (follow.e) F.push(follow.e > 0 ? "porta più " + isc : "porta meno " + isc);
+  const t = F.join(", ") || (vis.sale || follow.sale ? "numeri ancora in salita" : "in linea con gli altri"); return t[0].toUpperCase() + t.slice(1) + ".";
+}
+function pagBox(p) {
+  if (p.esito == null) return "";
+  const yt = p.s.plat === "YouTube", f = { salti: x => nf1(x) + "%", vis: x => fmtNum(Math.round(x)), follow: x => fmtNum(Math.round(x)) };
+  const riga = (x, nome) => {
+    if (x.v == null) return x.k === "salti" ? `<div class="pv"><span>${nome}</span><span class="sub">${p.s.salti != null ? "troppo poche visualizzazioni" : "da inserire"}</span></div>` : "";
+    if (x.e == null) return "";
+    const X = v => x.hi > x.lo ? 3 + (v - x.lo) / (x.hi - x.lo) * 94 : 50, c = x.e > 0 ? "su" : x.e < 0 ? "giu" : "", da = f[x.k](x.a), a = f[x.k](x.b);
+    const pari = x.v < x.a || x.v > x.b ? "quasi come al solito" : "come al solito";
+    const w = x.sale ? "per ora meno, può ancora salire" : x.k === "salti" ? (x.e > 0 ? "meno del solito, bene" : x.e < 0 ? "più del solito" : pari) : x.e > 0 ? "più del solito" : x.e < 0 ? "meno del solito" : pari;
+    return `<div class="pv"><span>${nome}</span><span class="mono ${c}">${f[x.k](x.v)}</span><div class="pbar" aria-hidden="true"><i style="left:${X(x.a)}%;width:${Math.max(3, X(x.b) - X(x.a))}%"></i><b class="${c}" style="left:${X(x.v)}%"></b></div><small>${w}: ${da === a ? "di norma " + da : `di norma tra ${da.replace("%", "")} e ${a}`}</small></div>`;
+  };
+  const note = [];
+  if (p.spinte.length) note.push(`Spinto dalla Storia di ${p.spinte.map(esc).join(" e ")}: lo confronto solo con gli altri ${Math.min(p.n, PAG_N)} video spinti da una Storia.`);
+  if (p.P.length) note.push(`Ho tolto ${fmtNum(sum(p.P.map(x => x.vis || 0)))} visualizzazioni e ${fmtNum(sum(p.P.map(x => x.follow || 0)))} follow delle promozioni ${p.P.map(x => esc(x.id)).join(" e ")}.`);
+  const R = DATA.rep.find(x => norm(x.brano) === norm(p.s.brano)), sc = R ? valuta(R).score : null;
+  return `<div class="pag"><div class="pt"><b>${pagFrase(p)}</b></div>
+    ${riga(p.V.salti, "Salti")}${riga(p.V.vis, "Visualizzazioni")}${riga(p.V.follow, yt ? "Iscritti" : "Follow")}
+    ${note.map(t => `<div class="pspinta">${t}</div>`).join("")}
+    ${p.presto ? `<div class="sub" style="font-size:13px"><span class="warnt">Provvisoria:</span> i numeri sono ${p.gg === 0 ? "del giorno di uscita" : p.gg === 1 ? "di un giorno dopo l'uscita" : `di ${p.gg} giorni dopo l'uscita`}, ${yt ? "su YouTube" : "su Instagram"} si giudica dopo ${PAG_GG[p.s.plat]} giorni.</div>` : ""}
+    ${sc != null ? `<div class="sub" style="font-size:13px">La linea nel Repertorio: <span class="mono">${fmtN(sc)}</span> punti.</div>` : ""}</div>`;
+}
+/* il punteggio della linea dice qualcosa su come va il video? si vede solo mettendo insieme tanti video */
+function pagLinea(pl) {
+  const L = DATA.stat.filter(s => s.plat === pl).map(s => { const R = DATA.rep.find(x => norm(x.brano) === norm(s.brano)), d = pagDati(s); return { s, sc: R ? valuta(R).score : null, salti: d.salti, spinto: d.spinte.length > 0 }; }).filter(x => x.sc != null && x.salti != null && !x.spinto);
+  if (L.length < 8) return "";
+  const m = quant(L.map(x => x.sc), 0.5), alti = L.filter(x => x.sc > m), bassi = L.filter(x => x.sc <= m); if (alti.length < 3 || bassi.length < 3) return "";
+  const a = avg(alti.map(x => x.salti)), b = avg(bassi.map(x => x.salti)), d = b - a;
+  return `<p style="margin:0;font-size:14px"><b>${pl}:</b> le linee migliori (oltre ${fmtN(m)} punti) hanno in media <span class="mono">${nf1(a)}%</span> di salti, le altre <span class="mono">${nf1(b)}%</span>. ${Math.abs(d) < 5 ? "La differenza è piccola: per ora il punteggio della linea non dice se il video tratterrà." : d > 0 ? "Finora le linee migliori trattengono di più." : "Finora le linee migliori trattengono di meno."} <span class="sub">Su ${L.length} video.</span></p>`;
+}
 /* follower Instagram: a passi di 100 (fase 2); la scadenza si legge dal traguardo nella scheda Obiettivi ("1.100 entro il 31/01/2027") */
 function folIg() {
   const log = DATA.obi.log.map(r => ({ d: pdate(r[0]), n: nIt(r[1]) })).filter(x => x.d && x.n != null);
@@ -2967,17 +3052,20 @@ function numVideo() {
   ];
   const ageTxt = r => { const a = ageDays(r); return a == null ? "" : a === 0 ? " · stesso giorno" : ` · a ${a} gg`; };
   const ages = has("vis").map(ageDays).filter(a => a != null);
+  const pag = new Map(rows.map(r => [r, pagella(r)]));
   let h = `<section class="sec"><div class="seg" id="segP">${PLATS.map(x => `<button type="button" data-p="${x}" aria-pressed="${x === p}">${x}<small>${DATA.stat.filter(s => s.plat === x).length}</small></button>`).join("")}</div>
     <div class="tiles">${tiles.map(([l, v, s]) => `<div class="card tile"><span class="label">${l}</span><span class="big">${v}</span><span class="small">${s}</span></div>`).join("")}</div></section>`;
   h += `<section class="sec"><div class="sechead"><h2>I video, dal più recente</h2><span class="count">${rows.length}</span></div><div class="card list">${rows.slice().reverse().map(r => {
     const kv = [["Copertura", r.cop != null ? fmtNum(r.cop) : ""], ["Tempo medio", r.tempo != null ? nf1(r.tempo) + " s" + (r.durata != null ? " su " + r.durata : "") : ""], ["Gancio", [r.gtipo, r.gparole != null ? r.gparole + " parole" : ""].filter(Boolean).join(" · ")], ["Like", r.like], ["Commenti", r.comm], ["Condivisioni", r.cond], ["Salvataggi", r.salv], ["Aggiornato", r.agg]].filter(x => x[1] !== "" && x[1] != null);
-    return `<details class="x" data-k="n-${r.row}"><summary class="vrow">${r.date ? dateBox(r.date) : "<div></div>"}<div><div class="t">${esc(r.brano)}</div><div class="meta">${r.vis != null ? `<span class="it"><span class="sv">${fmtNum(r.vis)}</span>&nbsp;vis.</span>` : ""}${r.salti != null ? `<span class="it">salti&nbsp;${saltiTxt(r.salti)}</span>` : `<span class="chip">salti da inserire</span>`}${r.follow != null ? `<span class="it">${fmtNum(r.follow)} ${p === "YouTube" ? "iscritti" : "follow"}</span>` : ""}</div></div></summary><div class="more">${noteBox(r.note, r.inb, "nn-" + r.row)}<dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl><div><button class="btn" type="button" data-editstat="${esc(r.id)}">Aggiorna i numeri</button></div></div></details>`;
+    return `<details class="x" data-k="n-${r.row}"><summary class="vrow">${r.date ? dateBox(r.date) : "<div></div>"}<div><div class="t">${esc(r.brano)}</div><div class="meta">${r.vis != null ? `<span class="it"><span class="sv">${fmtNum(r.vis)}</span>&nbsp;vis.</span>` : ""}${r.salti != null ? `<span class="it">salti&nbsp;${saltiTxt(r.salti)}</span>` : `<span class="chip">salti da inserire</span>`}${r.follow != null ? `<span class="it">${fmtNum(r.follow)} ${p === "YouTube" ? (r.follow === 1 ? "iscritto" : "iscritti") : "follow"}</span>` : ""}${pagChip(pag.get(r))}</div></div></summary><div class="more flat">${pagBox(pag.get(r))}${noteBox(r.note, r.inb, "nn-" + r.row)}<dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl><div><button class="btn" type="button" data-editstat="${esc(r.id)}">Aggiorna i numeri</button></div></div></details>`;
   }).join("") || `<div class="empty">Nessun video per ${p}.</div>`}</div></section>`;
   const fold = (t, b) => `<details class="fold"><summary>${t}</summary><div class="in">${b}</div></details>`;
   h += `<section class="sec"><h2>Confronti</h2>`;
   h += fold("Salti all'inizio", barsHtml(has("salti"), r => r.salti, r => nf1(r.salti) + "%", { goal: GOAL, empty: "Nessun dato sui salti per questa piattaforma." }));
   h += fold("Quanto del video viene visto", barsHtml(seen, r => Math.min(pctSeen(r), 150), r => nf1(pctSeen(r)) + "%" + ` <span class="sub">(${nf1(r.tempo)} s su ${r.durata})</span>`, { scale: 0.5, empty: "Nessun dato sul tempo di visione." }) + `<p class="sub" style="margin:0;font-size:12px">Tempo medio diviso durata: confronta video lunghi e corti. Sopra il 100% vuol dire che chi resta lo riguarda.</p>`);
   h += fold("Visualizzazioni", barsHtml(has("vis"), r => r.vis, r => fmtNum(r.vis) + `<span class="sub">${ageTxt(r)}</span>`, { scale: 0.6 }) + `<p class="sub" style="margin:0;font-size:12px">${ages.length && Math.max(...ages) - Math.min(...ages) >= 2 ? `<span class="warnt">Attenzione:</span> sono misurate a età diverse (da ${Math.min(...ages)} a ${Math.max(...ages)} giorni dall'uscita), quindi non sono del tutto confrontabili.` : "Età del dato: giorni tra l'uscita e l'ultimo aggiornamento della riga."}</p>`);
+  const linea = PLATS.map(pagLinea).filter(Boolean).join("");
+  if (linea) h += fold("La linea bella trattiene di più?", linea + `<p class="sub" style="margin:0;font-size:12px">Confronta il punteggio del Repertorio con i salti dei video già usciti, senza quelli spinti da una Storia. Con pochi video è un indizio, non una regola.</p>`);
   const strips = PLATS.map(hookStrip).filter(Boolean).join("");
   if (strips) h += fold("Salti per tipo di gancio", strips + `<p class="sub" style="margin:0;font-size:12px">Più a sinistra è meglio. Ogni punto è un video, la tacca colorata è la media del gruppo, la linea tratteggiata è il ${GOAL}%. Con pochi video è un'indicazione, non una conclusione.</p>`);
   const brani = [...new Set(DATA.stat.filter(s => s.vis != null).sort((a, b) => (b.date || 0) - (a.date || 0)).map(s => s.brano))], vmax = Math.max(1, ...DATA.stat.map(s => s.vis || 0));
@@ -3074,12 +3162,14 @@ function drawStatForm() {
       ${fields}
       <label class="ef wide"><span>Note</span><textarea data-sf="note" rows="3">${esc(ex ? ex.note : "")}</textarea></label>
     </div></div>
+    ${promoDi(SF.plat, brano).length ? `<label class="setcat" style="padding:0"><input type="checkbox" data-sf="promo" ${!ex || conPromo(ex) ? "checked" : ""}><span><b>Questi numeri comprendono la promozione</b><span class="sub">Nella pagella tolgo da solo visualizzazioni e follow di ${promoDi(SF.plat, brano).map(x => esc(x.id)).join(" e ")}.</span></span></label>` : ""}
     <p class="sub" style="margin:0;font-size:13px">${HINT[SF.plat]} ${ex ? "Lasciando vuoto un campo lo svuoti anche nel foglio." : "I campi vuoti restano vuoti: li puoi aggiungere dopo."} ✓ = numeri già inseriti per questa piattaforma.</p>
     <div class="eact"><button class="btn primary" type="button" data-savestat>${ex ? "Aggiorna nel foglio" : "Aggiungi al foglio"}</button><span class="sub" style="font-size:13px">Data di aggiornamento: oggi, ${todayIt()}</span></div></div>`;
   SF.ex = ex ? ex.id : null; SF.brano = brano; SF.artista = artista;
 }
 async function saveStat(btn) {
   const box = $("#statform"); const val = k => { const el = box.querySelector(`[data-sf="${k}"]`); return el ? el.value.trim() : null; };
+  const promoEl = box.querySelector('[data-sf="promo"]');
   const c = DATA.stat.cols, ex = SF.ex ? DATA.stat.find(s => s.id === SF.ex) : null;
   const brano = SF.k === "altro" ? val("brano") : SF.brano, artista = SF.k === "altro" ? val("artista") : SF.artista;
   if (!brano) { toast("Scegli il video o scrivi il titolo del brano.", true); return; }
@@ -3096,7 +3186,7 @@ async function saveStat(btn) {
   const id = ex ? ex.id : pre2 + "-" + String(Math.max(0, ...DATA.stat.filter(s => s.id.startsWith(pre2 + "-")).map(s => parseInt(s.id.split("-")[1], 10) || 0)) + 1).padStart(2, "0");
   put("id", id); put("data", isoToIt(val("data"))); put("plat", SF.plat); put("brano", safeTxt(brano)); put("artista", safeTxt(artista || ""));
   Object.entries(nums).forEach(([k, v]) => put(k, v));
-  put("gtipo", val("gtipo") || ""); put("agg", todayIt()); put("note", safeTxt(val("note") || ""));
+  put("gtipo", val("gtipo") || ""); put("agg", todayIt() + (promoEl ? (promoEl.checked ? " (comprese promo)" : " (solo organico)") : "")); put("note", safeTxt(val("note") || ""));
   btn.disabled = true; btn.textContent = "Salvo nel foglio…";
   try {
     let row;
