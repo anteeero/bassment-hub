@@ -400,11 +400,12 @@ details.filtri > .filters { padding-top: 6px; }
 .gnf figcaption { font-size: 12.5px; color: var(--muted); text-align: center; }
 .gnschermi, #gnschermi { max-width: 520px; }
 .gns { aspect-ratio: 9 / 13; border-radius: 12px; background: radial-gradient(120% 60% at 60% 20%, #4A2C14, #1B110A 60%, #0C0705); color: #FFF0D6; display: grid; align-content: center; justify-items: center; text-align: center; padding: 12px; gap: 4px; overflow: hidden; }
-.gns p { margin: 0; font: 700 clamp(17px, 5.2vw, 26px)/1.2 var(--f-display); text-wrap: balance; overflow-wrap: anywhere; }
-.gns .g { color: #FFCB2F; }
-.gns .tt { font: 700 clamp(19px, 6vw, 31px)/1.08 var(--f-display); color: #FFCB2F; text-wrap: balance; overflow-wrap: anywhere; }
+.gnf { container-type: inline-size; }
+.gns p { margin: 0; font: 700 11.5cqw/1.2 var(--f-display); text-wrap: balance; overflow-wrap: anywhere; }
+.gns .g { color: #FFCB2F; white-space: nowrap; }
+.gns .tt { font: 700 min(13.5cqw, calc((100cqw - 26px) / (var(--w, 8) * .68)))/1.08 var(--f-display); color: #FFCB2F; text-wrap: balance; overflow-wrap: anywhere; }
 .gns .aa { font-size: 13px; line-height: 1.3; }
-.gns .yy { font: 700 clamp(24px, 8vw, 40px)/1.1 var(--f-display); }
+.gns .yy { font: 700 17cqw/1.1 var(--f-display); }
 .gnin { font: 600 18px/1.35 var(--f-body); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; width: 100%; min-width: 0; resize: vertical; }
 .gnck { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted); }
 .gnck .no { color: var(--warn); font-weight: 600; } .gnck .ok { color: var(--ok); font-weight: 600; }
@@ -2590,7 +2591,7 @@ const gnGiallo = (t, k) => { const i = k ? t.toLowerCase().indexOf(k.toLowerCase
 function gnApri(id) { const v = gnTrova(id); GN = { id, testo: v ? (soloTitolo(v) ? "Solo titolo" : frase(v.gancio)) : "", da: 0 }; }
 function gnSchermi(v) {
   const p = proposte(v).find(x => norm(x.testo) === norm(GN.testo)), solo = norm(GN.testo) === "solo titolo", y = gnAnno(v), tit = pulito(v.video).replace(/\s*\((?:feat|ft)[^)]*\)/i, "");
-  const card = `<div class="tt">${esc(tit)}</div><div class="aa">${esc(v.artista)}</div>${y ? `<div class="yy">${y}</div>` : ""}`;
+  const card = `<div class="tt" style="--w:${Math.max(6, ...tit.split(/\s+/).map(x => x.length))}">${esc(tit)}</div><div class="aa">${esc(v.artista)}</div>${y ? `<div class="yy">${y}</div>` : ""}`;
   const strani = [...new Set(tit.replace(/[\p{Script=Latin}\s]/gu, ""))].join(" ");
   return `<div class="gnfr"><figure class="gnf"><div class="gns">${solo ? card : GN.testo ? `<p>${gnGiallo(GN.testo, p && p.giallo)}</p>` : `<p style="opacity:.5">Scegli una frase</p>`}</div><figcaption>Primi 3 secondi</figcaption></figure><figure class="gnf"><div class="gns">${card}</div><figcaption>Poi il titolo</figcaption></figure></div>
     ${y ? "" : `<p class="sub" style="font-size:13px">Manca l'anno del brano: va nella scheda Ganci del foglio.</p>`}${strani ? `<p class="sub" style="font-size:13px">Nel titolo, da scrivere in Montserrat perché Estrella ha solo lettere: <span class="mono">${esc(strani)}</span></p>` : ""}`;
