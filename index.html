@@ -216,6 +216,9 @@ details.fold > .in.flush { padding: 0; }
 .vscore b { font: 700 34px var(--f-mono); color: var(--accent); line-height: 1; }
 .vscore span { color: var(--muted); font-family: var(--f-mono); }
 .vscore small { color: var(--warn); font-size: 13px; margin-left: 6px; }
+.vidbox { display: grid; gap: 7px; padding: 11px 12px; border-radius: 10px; background: var(--sunk); }
+.attseg { display: grid; grid-template-columns: repeat(3, 1fr); }
+.attseg button { min-height: 42px; padding-left: 4px; padding-right: 4px; justify-content: center; }
 .vsl { display: grid; gap: 6px; }
 .vsl .vh { display: flex; align-items: baseline; gap: 8px; }
 .vsl .vh small { color: var(--muted); font-size: 12px; }
@@ -390,6 +393,7 @@ details.filtri > .filters { padding-top: 6px; }
 .sfvs { text-align: center; color: var(--muted); font: 600 14px var(--f-display); margin: -4px 0; }
 .sfalt { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .sfalt .btn { min-height: 44px; }
+.attv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .attv .btn { padding-left: 6px; padding-right: 6px; white-space: normal; line-height: 1.2; }
 .sfm { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; align-items: baseline; }
 .sfm .mono { white-space: nowrap; } .sfm b.ok { color: var(--ok); } .sfm b.no { color: var(--warn); }
 /* promozioni */
@@ -898,7 +902,7 @@ const SHEET_ID = "1FYRP6PXDlydO_meaNmgrS_LUdlgLBscrrBh4AKcg3m8";
 const SHEET_URL = "https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/edit";
 const RANGES = {
   s1: "'1° Stagione'!A1:Q130", s2: "'2° Stagione'!A1:Q130", s3: "'3° Stagione'!A1:Q130",
-  rep: "'Repertorio'!A1:Z3000", arch: "'Archivio scartati'!A1:S1000", ord: "'Ordine di registrazione'!A1:S200", obi: "'Obiettivi'!A1:H400",
+  rep: "'Repertorio'!A1:AA3000", arch: "'Archivio scartati'!A1:S1000", ord: "'Ordine di registrazione'!A1:S200", obi: "'Obiettivi'!A1:H400",
   rete: "'Rete'!A1:I200", cond: "'Condivisioni'!A1:L200", stat: "'Statistiche'!A1:V1000", promo: "'Promozioni'!A1:N200", acc: "'Account da studiare'!A1:J150", dis: "'Dischi da scremare'!A1:G1000", foto: "'Post foto'!A1:G200", ist: "'Storie'!A1:L500", rd: "'Reddit'!A1:L300", su: "'Suono'!A1:R80", rk: "'Reddit karma'!A1:G1000", leg: "'Legenda'!A1:A60",
   pa: "'Piano d''azione'!A1:J300", pm: "'Promemoria'!A1:E200"
 };
@@ -971,7 +975,7 @@ function parseSeason(rows, n) {
   return { n, videos, notes, legend, cols: c };
 }
 /* ---------- valutazione dei brani (D-11, scheda Repertorio colonne S-Y) ---------- */
-const VAL_COLS = { spot: "Ascolti Spotify", riff: "Basso = riff", storia: "Storia", gusto: "Gusto", breve: "Reel brevi", stima: "Stima Claude" };
+const VAL_COLS = { spot: "Ascolti Spotify", riff: "Basso = riff", storia: "Storia", gusto: "Gusto", breve: "Reel brevi", stima: "Stima Claude", attacco: "Attacco" };
 /* pesi rivisti il 18/12/2026 (Andrea): massimo 100. Basso = riff 6, gusto 6, notorietà 4, storia 2, reel brevi +10 */
 const VAL_MAX = 100, VAL_W = { riff: 6, noto: 4, storia: 2, gusto: 6 }, VAL_BREVE = 10;
 /* tier dal punteggio finale (18/12/2026): S da 76, A da 66, B da 56, C da 46, sotto D. Senza punteggio completo resta il tier scritto a mano */
@@ -986,8 +990,13 @@ function valuta(r) {
   r.manca = parts.filter(p => p[1] === null).map(p => p[0]);
   r.parz = Math.round((parts.reduce((t, p) => t + (p[1] === null ? 0 : p[1] * p[2]), 0) + (r.breve ? VAL_BREVE : 0)) * 10) / 10;
   r.score = r.manca.length ? null : r.parz;
+  const att = ATTACCO.find(x => norm(x[0]) === norm(r.attacco));
+  r.video = att && noto5 !== null ? Math.round(att[2] + (noto5 - 1) / 4 * VID_NOTO + (repGen(r) === "it" ? 0 : VID_EST)) : null;
   return r;
 }
+/* punteggio del video (22/12/2026): quanto può girare, separato dalla linea e senza effetto sul tier.
+   Pesi di partenza, da rivedere con le pagelle: attacco fino a 60, notorietà fino a 25, brano non italiano 15 */
+const ATTACCO = [["Piano", "Parte piano", 10], ["Normale", "Normale", 35], ["Subito", "Prende subito", 60]], VID_NOTO = 25, VID_EST = 15;
 const fmtN = x => String(Math.round(x * 10) / 10).replace(".", ",");
 function parseRep(rows) {
   rows = rows || [];
@@ -997,7 +1006,7 @@ function parseRep(rows) {
     const stato = g(r, c.stato); const tierRaw = g(r, c.tier).toUpperCase(); let tier = tierRaw;
     if (!tier) tier = norm(stato) === "scartato" ? "F" : "?";
     return valuta({ id: "r" + i, num: g(r, c.num), artista: g(r, c.artista), brano: g(r, c.brano), playlist: g(r, c.playlist), cat: g(r, c.cat), noto: g(r, c.noto), stato, origine: g(r, c.origine), campioni: g(r, c.campioni), nbasso: g(r, c.nbasso), prod: g(r, c.prod), fonte: g(r, c.fonte), link: g(r, c.link), note: g(r, c.note), stagione: g(r, c.stagione), prio: +g(r, c.prio) || 0, tier, tierRaw, row, suono: g(r, c.suono), archiviato: g(r, c.archiviato),
-      spot: g(r, vc.spot), riff: g(r, vc.riff), storia: g(r, vc.storia), gusto: g(r, vc.gusto), breve: truthy(g(r, vc.breve)), stima: vc.stima >= 0 && truthy(g(r, vc.stima)) });
+      spot: g(r, vc.spot), riff: g(r, vc.riff), storia: g(r, vc.storia), gusto: g(r, vc.gusto), breve: truthy(g(r, vc.breve)), attacco: g(r, vc.attacco), stima: vc.stima >= 0 && truthy(g(r, vc.stima)) });
   });
   out.cols = c; out.vc = vc; out.width = Math.max(18, ...Object.values(c).map(i => i + 1)); out.lastRow = rows.reduce((m, r, i) => (r && r.some(x => String(x || "").trim())) ? i + 1 : m, 1); return out;
 }
@@ -1172,7 +1181,7 @@ function parseAll(raw) {
 let RAW = Object.assign({}, SNAP);
 const ui = { repSort: "punteggio", repBreve: "tutti", repSuono: "tutti", disQ: "", disSt: "daascoltare", disPi: "tutte", plat: "Instagram", season: 1, calF: "tutti", calQ: "", repQ: "", repTier: "tutti", repWhere: "tutti", repGen: "tutti", repShown: 60, sfDove: "bozze", numTab: "obiettivi", paF: "dafare", paChi: "tutti" };
 try { const s = JSON.parse(localStorage.getItem("registro-ui") || "{}"); Object.assign(ui, s, { repShown: 60 }); } catch (e) {}
-function saveUi() { try { localStorage.setItem("registro-ui", JSON.stringify({ sfDove: ui.sfDove, numTab: ui.numTab, paF: ui.paF, paChi: ui.paChi, season: ui.season, calF: ui.calF, repTier: ui.repTier, repWhere: ui.repWhere, repGen: ui.repGen, repSuono: ui.repSuono, repSort: ui.repSort, repBreve: ui.repBreve, plat: ui.plat, disSt: ui.disSt, disPi: ui.disPi })); } catch (e) {} }
+function saveUi() { try { localStorage.setItem("registro-ui", JSON.stringify({ sfDove: ui.sfDove, sfModo: ui.sfModo, numTab: ui.numTab, paF: ui.paF, paChi: ui.paChi, season: ui.season, calF: ui.calF, repTier: ui.repTier, repWhere: ui.repWhere, repGen: ui.repGen, repSuono: ui.repSuono, repSort: ui.repSort, repBreve: ui.repBreve, plat: ui.plat, disSt: ui.disSt, disPi: ui.disPi })); } catch (e) {} }
 if (!["S", "A", "B", "C", "D", "?", "tutti"].includes(ui.repTier)) ui.repTier = "tutti";
 if (!["punteggio", "tier"].includes(ui.repSort)) ui.repSort = "punteggio";
 if (!["tutti", "brevi", "davalutare"].includes(ui.repBreve)) ui.repBreve = "tutti";
@@ -1283,8 +1292,8 @@ function repRow(r) {
   return `<details class="x" data-k="r-${r.row}"><summary class="rrow"><span class="tier ${r.tier === "?" ? "Q" : esc(r.tier)}" title="Tier ${esc(r.tier)}">${esc(r.tier)}</span><div><div class="t">${scart ? `<s>${esc(r.brano)}</s>` : esc(r.brano)}</div><div class="meta"><button class="artist" type="button" data-artist="${esc(r.artista)}">${esc(r.artista)}</button>${scoreChip(r)}${r.breve ? `<span class="chip">reel breve</span>` : ""}${where}${r.suono ? `<span class="chip">${esc(r.suono)}</span>` : ""}${r.noto ? `<span class="chip">${esc(r.noto)}</span>` : ""}</div></div></summary><div class="more flat"><dl class="kv">${kv.map(([k, x]) => `<dt>${k}</dt><dd>${linkify(x)}</dd>`).join("")}</dl>${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">Apri su WhoSampled →</a>` : ""}${repEdit(r)}</div></details>`;
 }
 function scoreChip(r) {
-  if (r.score !== null && r.stima) return `<span class="chip" title="Riff e storia stimati da Claude: da confermare">~${fmtN(r.score)}<small>/${VAL_MAX}</small> · stima</span>`;
-  if (r.score !== null) return `<span class="chip score" title="Punteggio su ${VAL_MAX}">${fmtN(r.score)}<small>/${VAL_MAX}</small></span>`;
+  if (r.score !== null && r.stima) return `<span class="chip" title="Riff e storia stimati da Claude: da confermare">~${fmtN(r.score)}<small>/${VAL_MAX}</small> · stima</span>${r.video !== null ? `<span class="chip" title="Punteggio del video su 100">video ${r.video}</span>` : ""}`;
+  if (r.score !== null) return `<span class="chip score" title="Punteggio su ${VAL_MAX}">${fmtN(r.score)}<small>/${VAL_MAX}</small></span>${r.video !== null ? `<span class="chip" title="Punteggio del video su 100">video ${r.video}</span>` : ""}`;
   if (r.parz) return `<span class="chip" title="Manca: ${esc(r.manca.join(", "))}">${fmtN(r.parz)}+ · da valutare</span>`;
   return "";
 }
@@ -1412,8 +1421,9 @@ function valBox(r) {
   };
   const n5 = r.noto5;
   return `<div class="edit valbox" data-src="rep" data-row="${r.row}" data-key="${esc(r.brano)}" ${r.stima ? 'data-stima="1"' : ""}>
-    <div class="ehead">Valutazione</div>${r.stima ? `<p class="sub" style="margin:0;font-size:14px"><b>Riff e storia sono una stima di Claude</b>, fatta dalle tue note e dalla fama del brano. Sposta un cursore per correggerla, oppure <button class="btn" type="button" data-valok>Confermo la stima</button></p>` : ""}
+    <div class="ehead">Linea: quanto è bella</div>${r.stima ? `<p class="sub" style="margin:0;font-size:14px"><b>Riff e storia sono una stima di Claude</b>, fatta dalle tue note e dalla fama del brano. Sposta un cursore per correggerla, oppure <button class="btn" type="button" data-valok>Confermo la stima</button></p>` : ""}
     <div class="vscore"><b data-vscore>${r.score !== null ? fmtN(r.score) : r.parz ? fmtN(r.parz) + "+" : "–"}</b><span>/ ${VAL_MAX}</span><small data-vmiss>${r.manca.length ? "manca: " + esc(r.manca.join(", ")) : ""}</small></div>
+    ${vidBox(r)}
     ${sl("riff", "Basso = riff", VAL_W.riff, r.riff, 0.1, "1 accompagnamento · 5 il brano si riconosce dal solo basso")}
     ${sl("storia", "Storia", VAL_W.storia, r.storia, 0.1, "1 niente da raccontare · 5 nome-icona verificato")}
     ${sl("gusto", "Gusto", VAL_W.gusto, r.gusto, 0.1, "1 non mi dice niente · 5 lo adoro")}
@@ -1423,6 +1433,12 @@ function valBox(r) {
     <label class="ef tog"><input type="checkbox" data-f="breve" ${r.breve ? "checked" : ""}><span>Adatto a reel brevi (20-25 s) · bonus +${VAL_BREVE}</span></label>
     <div class="eact"><button class="btn primary" type="button" data-savetext hidden>Salva gli ascolti</button></div>
   </div>`;
+}
+/* due numeri: quanto è bella la linea, quanto può girare il video */
+function vidBox(r) {
+  return `<div class="vidbox"><div class="pv"><span><b>Video</b> <span class="sub">quanto può girare</span></span><span class="mono">${r.video !== null ? r.video + " / 100" : "–"}</span></div>
+    <span class="sub" style="font-size:13px">I primi 3 secondi del basso:</span><div class="seg attseg" role="group" aria-label="I primi 3 secondi" data-f="attacco">${ATTACCO.map(([v, l]) => `<button type="button" data-v="${v}" class="${norm(v) === norm(r.attacco) ? "on" : ""}" aria-pressed="${norm(v) === norm(r.attacco)}">${l}</button>`).join("")}</div>
+    ${r.attacco && r.noto5 == null ? `<span class="sub" style="font-size:13px">Mancano gli ascolti Spotify per calcolarlo.</span>` : ""}</div>`;
 }
 function valLive(box) {
   let tot = 0, miss = [];
@@ -1617,7 +1633,7 @@ document.addEventListener("click", e => {
   const blk = b.closest(".edit"); blk.classList.add("busy"); delete blk.dataset.stima;
   doWrite(blk.dataset.src, +blk.dataset.row, blk.dataset.key, [["stima", false]], blk.dataset.key + " → stima confermata");
 });
-const FLABEL = { spesi: "spesi", visite: "visite al profilo", follow: "follow", agg: "aggiornato", inviato: "fatto",  cop: "copertura", risp: "risposte + voti", usc: "uscite", spot: "ascolti Spotify", riff: "basso = riff", storia: "storia", gusto: "gusto", breve: "reel brevi", stima: "stima", comm: "community", vis: "visualizzazioni", voti: "voti", ncom: "commenti", demo: "richieste di demo", tipo: "tipo", note: "note", tt: "pubblicato su TikTok", bozza: "bozza del testo", yt: "pubblicato su YouTube", didascalia: "didascalia", suono: "suono", noto: "notorietà", cat: "categoria", stato: "stato", basso: "basso", outfit: "outfit", prog: "programmato", gancio: "gancio", perche: "perché qui", tier: "tier", nbasso: "note sul basso", asc: "ascoltato", brani: "brani", audio: "audio", video: "video" };
+const FLABEL = { spesi: "spesi", visite: "visite al profilo", follow: "follow", agg: "aggiornato", inviato: "fatto",  cop: "copertura", risp: "risposte + voti", usc: "uscite", spot: "ascolti Spotify", riff: "basso = riff", attacco: "primi 3 secondi", storia: "storia", gusto: "gusto", breve: "reel brevi", stima: "stima", comm: "community", vis: "visualizzazioni", voti: "voti", ncom: "commenti", demo: "richieste di demo", tipo: "tipo", note: "note", tt: "pubblicato su TikTok", bozza: "bozza del testo", yt: "pubblicato su YouTube", didascalia: "didascalia", suono: "suono", noto: "notorietà", cat: "categoria", stato: "stato", basso: "basso", outfit: "outfit", prog: "programmato", gancio: "gancio", perche: "perché qui", tier: "tier", nbasso: "note sul basso", asc: "ascoltato", brani: "brani", audio: "audio", video: "video" };
 document.addEventListener("change", e => {
   const el = e.target; const blk = el.closest && el.closest(".edit"); if (!blk || !el.dataset.f) return;
   if (el.type === "range") {
@@ -2479,7 +2495,8 @@ function sfNuova() {
   }).catch(() => { if (SFI === S && S.giro === giro) S.stato = "errore"; }).then(() => { if (SFI === S && S.giro === giro && view === "sfide") render(); });
 }
 function sfInizia() { SFI = { n: 0, visti: new Set(), mosse: [], coppia: null }; sfNuova(); }
-function sfFerma() { sfAudio.pause(); if (SFI) SFI.suona = null; }
+let SUONA = null;
+function sfFerma() { sfAudio.pause(); SUONA = null; }
 function sfScheda(r, i) {
   const k = sfNome(r), st = r.stagione.replace(/\s*\(bozza\)/i, "");
   return `<div class="card pad sfc" data-lato="${i}"><div><h2>${esc(r.brano)}</h2><div class="sub">${esc(r.artista)}</div></div><div class="chips">${r.suono ? `<span class="chip">${esc(r.suono)}</span>` : ""}${st ? `<span class="chip">${esc(st)}</span>` : ""}</div>
@@ -2492,7 +2509,7 @@ function sfDisegna() {
     const [artista, brano] = [el.dataset.ant.slice(0, el.dataset.ant.indexOf("|")), el.dataset.ant.slice(el.dataset.ant.indexOf("|") + 1)];
     el.innerHTML = el.innerHTML || `<span class="sub" style="font-size:13px">Cerco l'anteprima…</span>`;
     const a = await anteprima({ artista, brano }).catch(() => null); if (!el.isConnected) return;
-    const on = SFI && SFI.suona === el.dataset.ant;
+    const on = SUONA === el.dataset.ant;
     el.innerHTML = a ? `<button type="button" class="btn sfplay" data-ascolta="${esc(el.dataset.ant)}" aria-pressed="${on}">${on ? "❚❚ Ferma" : "▶ Ascolta"}</button> <a class="sub" style="font-size:12px" href="${esc(a.link)}" target="_blank" rel="noopener">da ${a.fonte} ↗</a>` : `<span class="sub" style="font-size:13px">Anteprima non disponibile</span>`;
   });
 }
@@ -2500,10 +2517,65 @@ sfAudio.addEventListener("ended", () => { sfFerma(); sfDisegna(); });
 function sfMossa(m) {
   return m.map(x => `<div class="sfm"><span>${esc(x.brano)}</span><span class="mono">${x.da == null ? "Gusto " + String(x.g1).replace(".", ",") : `${fmtN(x.da)} → <b class="${x.a > x.da ? "ok" : x.a < x.da ? "no" : ""}">${fmtN(x.a)}</b>`}${x.t1 !== x.t0 ? ` <span class="chip">${esc(x.t0)} → ${esc(x.t1)}</span>` : ""}</span></div>`).join("");
 }
+const modoSeg = () => `<div class="seg">${[["sfide", "Quale linea è più bella"], ["attacco", "Primi 3 secondi"]].map(([k, l]) => `<button type="button" data-sfmodo="${k}" aria-pressed="${(ui.sfModo === "attacco") === (k === "attacco")}">${l}</button>`).join("")}</div>`;
+/* ---------- voto ai primi 3 secondi: prima i video usciti, poi quelli in calendario, poi il resto ---------- */
+const ATT = { salta: new Set(), fatti: [] };
+const attUscito = r => DATA.stat.some(s => PLATS.includes(s.plat) && norm(s.brano) === norm(r.brano));
+function attCoda() {
+  const g = r => { if (attUscito(r)) return 0; const v = DATA.byTitle.get(norm(r.brano)); return v && v.date >= today0() ? 1 : /bozza/.test(norm(r.stagione)) ? 1 : 2; }, d = r => { const v = DATA.byTitle.get(norm(r.brano)); return v ? +v.date : Infinity; };
+  return DATA.rep.filter(r => !r.attacco && norm(r.stato) !== "scartato" && !ATT.salta.has(sfNome(r))).map(r => ({ r, g: g(r), d: d(r) })).sort((a, b) => a.g - b.g || (a.g === 2 || a.d === b.d ? 0 : a.d - b.d) || (b.r.score ?? 0) - (a.r.score ?? 0));
+}
+/* i voti spiegano i salti? media dei salti per ogni voto, senza i video spinti da una Storia */
+function attProva() {
+  return PLATS.map(pl => {
+    const L = DATA.stat.filter(s => s.plat === pl).map(s => { const R = DATA.rep.find(x => norm(x.brano) === norm(s.brano)), x = pagDati(s); return { a: R && R.attacco, salti: x.salti, spinto: x.spinte.length > 0 }; }).filter(x => x.a && x.salti != null && !x.spinto);
+    const G = ATTACCO.map(([v, l]) => ({ v, l, s: L.filter(x => norm(x.a) === norm(v)).map(x => x.salti) })).filter(x => x.s.length);
+    if (L.length < 6 || G.length < 2) return "";
+    const lo = G[0], hi = G[G.length - 1], d = avg(lo.s) - avg(hi.s), pochi = Math.min(lo.s.length, hi.s.length) < 3;
+    return `<div style="display:grid;gap:6px"><b>${pl}</b>${G.map(x => `<div class="pv"><span>${x.l} <span class="sub">${x.s.length} video</span></span><span class="mono">${nf1(avg(x.s))}% salti</span></div>`).join("")}<span class="sub" style="font-size:13px">${pochi ? "Troppo pochi video per dirlo." : d >= 5 ? "Finora chi prende subito viene saltato di meno." : d <= -5 ? "Finora chi prende subito viene saltato di più: l'idea non regge." : "Finora l'attacco non fa differenza."}</span></div>`;
+  }).filter(Boolean).join("");
+}
+function vAttacco() {
+  const C = attCoda(), x = C[0], usciti = DATA.rep.filter(attUscito), votati = usciti.filter(r => r.attacco).length, tutti = DATA.rep.filter(r => r.attacco).length, ult = ATT.fatti[ATT.fatti.length - 1], prova = attProva();
+  let h = `<section class="sec sfide"><div class="sechead"><h1>Primi 3 secondi</h1><span class="count">${votati < usciti.length ? `${votati} di ${usciti.length} video usciti` : `${tutti} brani votati`}</span></div>${modoSeg()}`;
+  if (!x) h += `<div class="card empty">Non c'è altro da votare.</div>`;
+  else {
+    const r = x.r, st = x.g === 0 ? "già uscito" : r.stagione.replace(/\s*\(bozza\)/i, "");
+    h += `<h2>Come parte il basso?</h2><div class="card pad sfc"><div><h2>${esc(r.brano)}</h2><div class="sub">${esc(r.artista)}</div></div><div class="chips">${r.suono ? `<span class="chip">${esc(r.suono)}</span>` : ""}${st ? `<span class="chip">${esc(st)}</span>` : ""}</div>
+      <div class="eact"><span class="sfant" data-ant="${esc(sfNome(r))}"></span><a class="linkbtn" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(r.artista + " " + r.brano)}">Brano intero ↗</a></div>
+      <div class="attv">${ATTACCO.map(([v, l]) => `<button type="button" class="btn sfb" data-attv="${v}" data-row="${r.row}">${l}</button>`).join("")}</div>
+      <button type="button" class="linkbtn" style="justify-self:center" data-attsalta="${esc(sfNome(r))}">Non lo so, salta</button></div>
+      <p class="sub" style="margin:0;font-size:13px">${x.g === 0 ? "Pensa ai primi 3 secondi del tuo video, senza guardare com'è andato." : "Pensa ai primi 3 secondi di come lo suoneresti. L'anteprima di solito non parte dall'inizio del brano."}</p>`;
+  }
+  if (ult) { const R = sfTrova(ult.row, ult.brano); h += `<div class="card pad" style="display:grid;gap:6px"><div class="sechead"><span class="label">Ultimo voto</span><button type="button" class="linkbtn" data-attannulla>Annulla</button></div><div class="sfm"><span>${esc(ult.brano)}</span><span class="sub">${esc(ATTACCO.find(z => z[0] === ult.v)[1].toLowerCase())}</span></div>${R ? `<div class="sfm"><span class="sub">Linea <b class="mono">${R.score !== null ? fmtN(R.score) : "–"}</b></span><span class="sub">Video <b class="mono">${R.video !== null ? R.video : "–"}</b></span></div>` : ""}</div>`; }
+  if (prova) h += `<div class="card pad" style="display:grid;gap:14px"><h2>L'attacco spiega i salti?</h2>${prova}</div>`;
+  return h + `<p class="sub" style="margin:0;font-size:13px">Il punteggio del video conta attacco (60), notorietà (${VID_NOTO}) e brano non italiano (${VID_EST}). Non cambia il tier. I pesi sono di partenza: li rivediamo con le pagelle.</p></section>`;
+}
+let ATT_CODA = Promise.resolve();
+const ATT_VAL = new Map(); /* voti già dati ma non ancora scritti: ogni scrittura rilegge i dati, qui si rimettono */
+const attMetti = () => ATT_VAL.forEach((v, k) => { const r = DATA.rep.find(x => x.row + "|" + x.brano === k); if (r) { r.attacco = v; valuta(r); } });
+function attScrivi(row, brano, v) {
+  const k = row + "|" + brano; ATT_VAL.set(k, v); attMetti();
+  ATT_CODA = ATT_CODA.then(() => writeCell("rep", row, "attacco", brano, v)).then(() => { if (ATT_VAL.get(k) === v) ATT_VAL.delete(k); attMetti(); })
+    .catch(e => { ATT.fatti = []; ATT_VAL.clear(); toast(WERR[e && e.code] || "Non sono sicuro che il voto sia arrivato nel foglio: rileggo i dati.", true); goLive(true); if (view === "sfide") render(); });
+}
+document.addEventListener("click", e => {
+  const el = e.target.closest && e.target.closest("[data-sfmodo],[data-attv],[data-attsalta],[data-attannulla]"); if (!el) return;
+  if (el.dataset.sfmodo) { ui.sfModo = el.dataset.sfmodo; saveUi(); sfFerma(); render(); return; }
+  if (el.dataset.attsalta) { ATT.salta.add(el.dataset.attsalta); sfFerma(); render(); return; }
+  if (!mcp) { toast(WERR.no_mcp, true); return; }
+  sfFerma();
+  if (el.dataset.attv) {
+    const r = DATA.rep.find(x => x.row === +el.dataset.row); if (!r || r.attacco) return;
+    ATT.fatti.push({ row: r.row, brano: r.brano, v: el.dataset.attv }); attScrivi(r.row, r.brano, el.dataset.attv);
+  } else { const f = ATT.fatti.pop(); if (!f) return; attScrivi(f.row, f.brano, ""); }
+  render();
+});
 function vSfide() {
+  if (ui.sfModo === "attacco") return vAttacco();
   if (!SFI) sfInizia();
   if (SFI.coppia && !SFI.coppia.every(c => sfTrova(c.row, c.brano))) sfNuova();
-  const seg = `<div class="seg">${SF_DOVE.map(([k, l]) => `<button type="button" data-sfdove="${k}" aria-pressed="${ui.sfDove === k}">${l}</button>`).join("")}</div>`, ult = SFI.mosse[SFI.mosse.length - 1];
+  const seg = modoSeg() + `<div class="seg">${SF_DOVE.map(([k, l]) => `<button type="button" data-sfdove="${k}" aria-pressed="${ui.sfDove === k}">${l}</button>`).join("")}</div>`, ult = SFI.mosse[SFI.mosse.length - 1];
   let h = `<section class="sec sfide"><div class="sechead"><h1>Sfide a due</h1><span class="count">${Math.min(SFI.n + 1, SF_N)} di ${SF_N}</span></div>${seg}`;
   if (SFI.n >= SF_N) {
     const per = new Map(); SFI.mosse.flat().forEach(x => { const p = per.get(x.brano); per.set(x.brano, p ? Object.assign({}, p, { a: x.a, g1: x.g1, t1: x.t1 }) : x); });
@@ -2518,7 +2590,7 @@ function vSfide() {
   const muti = sfPool().filter(r => senzaAnt(sfNome(r))).length;
   return h + `<p class="sub" style="margin:0;font-size:13px">La scelta cambia il Gusto dei due brani, quindi punteggio e tier. Le anteprime di 30 secondi sono fornite da Deezer e iTunes.${muti ? ` ${muti === 1 ? "Un brano senza anteprima resta" : muti + " brani senza anteprima restano"} fuori dalle sfide.` : ""}</p></section>`;
 }
-AFTER.sfide = sfDisegna;
+AFTER.sfide = () => { sfDisegna(); if (ui.sfModo === "attacco") attCoda().slice(1, 3).forEach(x => anteprima(x.r).catch(() => {})); };
 /* le scritture vanno in coda una alla volta, così si può passare subito alla sfida dopo */
 function sfScrivi(mosse, verso) {
   const daFare = mosse.filter(x => x.g0 !== x.g1).map(x => ({ row: x.row, brano: x.brano, gusto: verso ? x.g1 : x.g0, tier: x.t0 === x.t1 ? null : verso ? x.t1 : x.t0 }));
@@ -2532,9 +2604,9 @@ const sfOra = r => SF_VAL.get(r.row + r.brano) || { g: numIt(r.gusto), t: r.tier
 document.addEventListener("click", async e => {
   const el = e.target.closest && e.target.closest("[data-sfida],[data-ascolta],[data-sfdove],[data-sfaltre],[data-sfannulla]"); if (!el) return;
   if (el.dataset.ascolta) {
-    const k = el.dataset.ascolta; if (SFI.suona === k) { sfFerma(); sfDisegna(); return; }
-    const a = await anteprima({ artista: k.slice(0, k.indexOf("|")), brano: k.slice(k.indexOf("|") + 1) }).catch(() => null); if (!a || !SFI) return;
-    sfAudio.src = a.url; SFI.suona = k; sfDisegna();
+    const k = el.dataset.ascolta; if (SUONA === k) { sfFerma(); sfDisegna(); return; }
+    const a = await anteprima({ artista: k.slice(0, k.indexOf("|")), brano: k.slice(k.indexOf("|") + 1) }).catch(() => null); if (!a || !el.isConnected && !document.querySelector(`[data-ant="${CSS.escape(k)}"]`)) return;
+    sfAudio.src = a.url; SUONA = k; sfDisegna();
     sfAudio.play().catch(err => { if (err.name !== "AbortError") { sfFerma(); sfDisegna(); toast("L'anteprima non parte: prova con “Brano intero”.", true); } });
     return;
   }
@@ -2574,14 +2646,14 @@ function vRep() {
 }
 const REP_NOMI = { repBreve: { brevi: "reel brevi", davalutare: "da valutare" }, repSuono: { nessuno: "suono da assegnare" }, repWhere: { calendario: "in calendario", riserva: "riserva" }, repGen: { us: "hip hop", it: "italiano", margini: "ai margini" } };
 function repSegs() {
-  const att = Object.keys(REP_NOMI).filter(k => ui[k] !== "tutti").map(k => REP_NOMI[k][ui[k]] || ui[k]); if (ui.repSort === "tier") att.push("ordine per tier");
+  const att = Object.keys(REP_NOMI).filter(k => ui[k] !== "tutti").map(k => REP_NOMI[k][ui[k]] || ui[k]); if (ui.repSort !== "punteggio") att.push("ordine per " + ui.repSort);
   $("#repatt").innerHTML = att.length ? `<b>${esc(att.join(" · "))}</b><button type="button" class="linkbtn" data-represet>Togli</button>` : "";
   const cnt = (ign, fn) => repFilter(ign).filter(fn).length;
   const tier = [["tutti", "Tutti i tier", () => true]].concat(TIERS.map(t => [t, t === "?" ? "Senza tier" : "Tier " + t, r => r.tier === t]));
   const S2 = [["tutti", "Tutti i suoni"]].concat(SUONI.map(s => [s, s]), [["nessuno", "Suono da assegnare"]]);
   $("#segS2").innerHTML = S2.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${ui.repSuono === k}">${l}<small>${cnt("suono", r => k === "tutti" || (r.suono || "nessuno") === k)}</small></button>`).join("");
   $("#segT").innerHTML = tier.map(([k, l, fn]) => `<button type="button" data-k="${k}" aria-pressed="${ui.repTier === k}">${l}<small>${cnt("tier", fn)}</small></button>`).join("");
-  $("#segO").innerHTML = [["punteggio", "Ordina per punteggio"], ["tier", "Ordina per tier"]].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${ui.repSort === k}">${l}</button>`).join("");
+  $("#segO").innerHTML = [["punteggio", "Ordina per punteggio"], ["video", "Ordina per video"], ["tier", "Ordina per tier"]].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${ui.repSort === k}">${l}</button>`).join("");
   const B = [["tutti", "Tutte le durate"], ["brevi", "Adatti a reel brevi"], ["davalutare", "Da valutare"]];
   $("#segB").innerHTML = B.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${ui.repBreve === k}">${l}<small>${cnt("breve", r => k === "tutti" || (k === "brevi" ? r.breve : r.score === null || r.stima))}</small></button>`).join("");
   const W = [["tutti", "Ovunque"], ["calendario", "In calendario"], ["riserva", "Riserva"]];
@@ -2593,10 +2665,10 @@ function repList() {
   const order = t => TIERS.indexOf(t);
   const byName = (a, b) => norm(a.artista).localeCompare(norm(b.artista)) || norm(a.brano).localeCompare(norm(b.brano));
   const bySc = (a, b) => (a.score === null) - (b.score === null) || (b.score ?? b.parz) - (a.score ?? a.parz) || order(a.tier) - order(b.tier) || byName(a, b);
-  const items = repFilter().sort(ui.repSort === "punteggio" ? bySc : (a, b) => order(a.tier) - order(b.tier) || byName(a, b));
+  const items = repFilter().sort(ui.repSort === "punteggio" ? bySc : ui.repSort === "video" ? (a, b) => (b.video ?? -1) - (a.video ?? -1) || bySc(a, b) : (a, b) => order(a.tier) - order(b.tier) || byName(a, b));
   const shown = items.slice(0, ui.repShown);
   const nv = items.filter(r => r.score !== null).length;
-  $("#replist").innerHTML = `<div class="count" style="margin-bottom:10px">${items.length} brani · ${ui.repSort === "punteggio" ? `ordinati per punteggio (${nv} con il punteggio completo, poi gli altri)` : "ordinati per tier e artista"}</div>` +
+  $("#replist").innerHTML = `<div class="count" style="margin-bottom:10px">${items.length} brani · ${ui.repSort === "punteggio" ? `ordinati per punteggio (${nv} con il punteggio completo, poi gli altri)` : ui.repSort === "video" ? `ordinati per punteggio del video (${items.filter(r => r.video !== null).length} votati, poi gli altri)` : "ordinati per tier e artista"}</div>` +
     (items.length ? `<div class="card list">${shown.map(repRow).join("")}</div>` : `<div class="card empty">Nessun brano con questi filtri.</div>`) +
     (items.length > shown.length ? `<div style="display:grid;margin-top:12px"><button class="btn morebtn" type="button" id="repmore">Mostra altri ${Math.min(60, items.length - shown.length)} (restano ${items.length - shown.length})</button></div>` : "");
   const m = $("#repmore"); if (m) m.onclick = () => { ui.repShown += 60; repList(); };
@@ -2959,7 +3031,7 @@ function pagBox(p) {
     ${riga(p.V.salti, "Salti")}${riga(p.V.vis, "Visualizzazioni")}${riga(p.V.follow, yt ? "Iscritti" : "Follow")}
     ${note.map(t => `<div class="pspinta">${t}</div>`).join("")}
     ${p.presto ? `<div class="sub" style="font-size:13px"><span class="warnt">Provvisoria:</span> i numeri sono ${p.gg === 0 ? "del giorno di uscita" : p.gg === 1 ? "di un giorno dopo l'uscita" : `di ${p.gg} giorni dopo l'uscita`}, ${yt ? "su YouTube" : "su Instagram"} si giudica dopo ${PAG_GG[p.s.plat]} giorni.</div>` : ""}
-    ${sc != null ? `<div class="sub" style="font-size:13px">La linea nel Repertorio: <span class="mono">${fmtN(sc)}</span> punti.</div>` : ""}</div>`;
+    ${sc != null ? `<div class="sub" style="font-size:13px">La linea nel Repertorio: <span class="mono">${fmtN(sc)}</span> punti.${R.attacco ? ` I primi 3 secondi: ${esc((ATTACCO.find(z => norm(z[0]) === norm(R.attacco)) || [0, R.attacco])[1].toLowerCase())}.` : ""}</div>` : ""}</div>`;
 }
 /* il punteggio della linea dice qualcosa su come va il video? si vede solo mettendo insieme tanti video */
 function pagLinea(pl) {
