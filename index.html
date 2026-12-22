@@ -386,6 +386,19 @@ details.filtri[open] > summary::before { content: "–"; }
 details.filtri > summary b { color: var(--ink); font-weight: 500; margin-right: 10px; }
 details.filtri > .filters { padding-top: 6px; }
 /* sfide a due */
+/* ---------- grafici ---------- */
+:root { --g1: #257de0; --g2: #f47230; --g3: #00b894; }
+@media (prefers-color-scheme: dark) { :root:not([data-hub-theme="light"]) { --g1: #338ced; --g2: #e76624; --g3: #00a888; } }
+:root[data-hub-theme="dark"] { --g1: #338ced; --g2: #e76624; --g3: #00a888; }
+.gcardx { display: grid; gap: 10px; } .gcardx h2, .gcardx h3 { margin: 0; } .gcardx > p { margin: 0; font-size: 14px; }
+.graf { position: relative; min-width: 0; } .graf svg, .graf canvas { display: block; width: 100%; touch-action: pan-y; outline-offset: 3px; -webkit-tap-highlight-color: transparent; }
+.graf canvas { cursor: grab; } .graf canvas:active { cursor: grabbing; }
+.graf text { font: 12px var(--f-body); fill: var(--muted); } .graf text.forte { fill: var(--ink); font-weight: 600; }
+.gread { min-height: 21px; font-size: 14px; line-height: 1.4; display: flex; gap: 4px 10px; align-items: baseline; justify-content: space-between; } .gread .sub { font-size: 13px; }
+.gleg { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); } .gleg i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; } .gleg i.q { border-radius: 2px; } .gleg i.t { background: repeating-linear-gradient(90deg, var(--muted) 0 5px, transparent 5px 8px); } .gleg i.l { width: 14px; height: 2px; border-radius: 1px; vertical-align: 3px; }
+.cpf { display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr); gap: 9px 10px; align-items: center; font-size: 14px; } .cpf .n { min-width: 0; line-height: 1.25; overflow-wrap: anywhere; } .cpf .n small { display: block; color: var(--muted); font-size: 12px; }
+.cpf .b { display: flex; align-items: center; gap: 8px; min-width: 0; } .cpf .b i { height: 14px; border-radius: 0 4px 4px 0; background: color-mix(in srgb, var(--muted) 45%, var(--surface)); flex: none; min-width: 2px; } .cpf .b i.su { background: var(--accent); } .cpf .b b { font: 600 13px var(--f-mono); white-space: nowrap; }
+.sparkl { display: block; width: 100%; height: 34px; margin: 2px 0; }
 .sfide { max-width: 620px; }
 .sfc { display: grid; gap: 10px; }
 .sfc h2, .sfc h3 { margin: 0; overflow-wrap: anywhere; }
@@ -2065,6 +2078,7 @@ function render() {
   const formVals = [...$("#main").querySelectorAll("#statform [data-sf], #folform [data-ff], #repform [data-ra], #disform [data-da], #karmaform [data-kf], #pmform [data-pf]")].map(x => [x.dataset.sf ? "sf" : x.dataset.ff ? "ff" : x.dataset.ra ? "ra" : x.dataset.kf ? "kf" : x.dataset.pf ? "pf" : "da", x.dataset.pf || x.dataset.sf || x.dataset.ff || x.dataset.ra || x.dataset.kf || x.dataset.da, x.value]);
   $("#main").innerHTML = bannerHtml() + VIEWS[view]() + `<footer class="f">Bassment Hub · dati dal foglio <a href="${SHEET_URL}" target="_blank" rel="noopener">Registro Definitivo Da Bassment Shaolin</a>. Le modifiche fatte qui (stato, tier, ascolti, registrazioni…) vanno direttamente nel foglio.</footer>`;
   const after = AFTER[view]; if (after) after();
+  grafDisegna();
   openK.forEach(k => { const d = $("#main").querySelector(`details[data-k="${k}"]`); if (d) d.open = true; });
   dirtyT.forEach(([k, f, v]) => { const x = $("#main").querySelector(`details[data-k="${k}"] [data-orig][data-f="${f}"]`); if (x) { x.value = v; const b = x.closest(".edit").querySelector("[data-savetext]"); if (b) b.hidden = false; } });
   if (!$("#overlay").hidden) doSearch();
@@ -2200,7 +2214,7 @@ function vOggi() {
   const mie = DATA.pa.filter(x => (x.gr === "dafare" || x.gr === "corso") && norm(x.chi).includes("andrea")).length, dec = DATA.pa.filter(x => x.gr === "decidere").length;
   const disc = DATA.dis.filter(d => !d.asc).length;
   h += `<section class="sec"><h2>Sotto controllo</h2><div class="tiles">
-    ${F ? `<a class="card tile" href="#numeri" data-vai="numeri||obiettivi"><span class="label">Follower Instagram</span><span class="big">${fmtNum(F.ora)}</span>${barra((F.ora - F.passo + 100) / 100)}<span class="small">${F.passo - F.ora} ai ${fmtNum(F.passo)}${F.entro ? " · entro " + fmtShort(F.entro) : ""}</span></a>` : ""}
+    ${F ? `<a class="card tile" href="#numeri" data-vai="numeri||obiettivi"><span class="label">Follower Instagram</span><span class="big">${fmtNum(F.ora)}</span>${sparkFol()}${barra((F.ora - F.passo + 100) / 100)}<span class="small">${F.passo - F.ora} ai ${fmtNum(F.passo)}${F.entro ? " · entro " + fmtShort(F.entro) : ""}</span></a>` : ""}
     <a class="card tile" href="#numeri" data-vai="numeri||promo"><span class="label">Promo di ${MOL[t0.getMonth()]}</span><span class="big ${M.spesi > PROMO_MESE ? "att" : ""}">${fmtEur(M.spesi)}</span>${barra(M.spesi / PROMO_MESE)}<span class="small">di ${PROMO_MESE} €${M.cpf != null ? " · " + fmtEur(M.cpf) + " a follow" : ""}</span></a>
     <a class="card tile" href="#calendario"><span class="label">Video montati fino al</span><span class="big ${g < 21 ? "att" : ""}">${ult ? fmtShort(ult.date) : "–"}</span><span class="small">${g >= 0 ? g + " giorni di scorta" : "nessuna scorta"}</span></a>
     <a class="card tile" href="#registra"><span class="label">Da registrare</span><span class="big">${daReg.length}</span><span class="small">${prossimo ? "il primo entro " + fmtShort(prossimo.entroD) : "nessuna scadenza"}</span></a>
@@ -2311,7 +2325,7 @@ const FAMIGLIE = [["wu-tang", "wu-tang clan", "method man", "ol' dirty bastard",
   ["de la soul", "gorillaz"], ["fugees", "lauryn hill", "ms. lauryn hill"]];
 const artisti = a => norm(a).replace(/\(.*?\)/g, "").split(/\s*(?:,|&|\bfeat\.?\b|\bft\.?\b|\bcon\b)\s*/).filter(Boolean).map(x => { const f = FAMIGLIE.find(F => F.includes(x)); return f ? f[0] : x; });
 const artVicini = (a, b) => { const B = artisti(b); return artisti(a).some(x => B.includes(x)); };
-const repDi = v => { const r = v && !v.libero && DATA.rep.find(x => norm(x.brano) === norm(v.video)); return r || null; };
+const repDi = v => { if (!v || v.libero) return null; const t = norm(v.video); return DATA.rep.find(x => norm(x.brano) === t) || DATA.rep.find(x => x.brano && t.startsWith(norm(x.brano) + " (feat")) || null; };
 const eBreve = v => /breve/.test(norm(v && v.formato)), eChicca = v => norm(v && v.noto) === "chicca";
 const notoRep = r => r.noto || (r.noto5 === null ? "" : r.noto5 >= 2.5 ? "Noto" : "Chicca");
 const cambiabile = v => v.libero || norm(v.stato) === "idea" && dayDiff(v.date) >= 0;
@@ -2349,6 +2363,7 @@ function conta(s, senza) {
 function quotaBox(s) {
   const c = conta(s.n), k = [...CAL_AVV.keys()].filter(x => x.startsWith("s" + s.n + "-")).length + s.liberi.length;
   return `<div class="card pad" style="display:grid;gap:8px;margin-bottom:14px"><div class="qrow">${["S", "A", "B"].map(t => `<span><span class="tier ${t}">${t}</span> <b class="mono">${c[t]}</b><small>/${QUOTA[t]}</small></span>`).join("")}${c.C + c.D ? `<span><span class="tier C">C</span> <b class="mono">${c.C + c.D}</b></span>` : ""}<span>Italiani <b class="mono">${c.it}</b><small>/${QUOTA_IT}</small></span></div>
+    ${grafDiv("stagione", `La ${s.n}ª stagione, un video per colonna: altezza il punteggio della linea, colore il suono. L'elenco è sotto.`)}${stagioneLeg(s.n)}
     <div class="sub" style="font-size:13px">${k ? `<button type="button" class="linkbtn" data-rived style="font-size:13px">${k === 1 ? "Un posto" : k + " posti"} da rivedere</button>. ` : ""}Apri un brano ancora da registrare per avere tre alternative.</div></div>`;
 }
 const PROP = { k: "", visti: new Set() };
@@ -2456,7 +2471,7 @@ function calList() {
   });
   h += `</div>`;
   if (s.notes.length) h += `<details class="fold" style="margin-top:16px"><summary>Come è costruita la ${s.n}ª stagione</summary><div class="in notes">${s.notes.map(p => `<p>${esc(p)}</p>`).join("")}</div></details>`;
-  $("#callist").innerHTML = h; sfDisegna();
+  $("#callist").innerHTML = h; sfDisegna(); grafDisegna();
 }
 AFTER.calendario = () => {
   calList();
@@ -2770,7 +2785,7 @@ function sfSalva() { try { localStorage.setItem("hub-sfide", JSON.stringify(SF_F
 
 function vRep() {
   return `<section class="sec"><h1>Repertorio</h1>
-  <div class="eact"><button class="btn primary" type="button" data-openrep>+ Aggiungi un brano</button><a class="btn" href="#sfide" style="text-decoration:none">Sfide a due</a></div><div id="repform"></div>
+  <div class="eact"><button class="btn primary" type="button" data-openrep>+ Aggiungi un brano</button><a class="btn" href="#sfide" style="text-decoration:none">Sfide a due</a>${ui.mappa ? "" : `<button type="button" class="btn" data-mappa="tutti">Mappa 3D</button>`}</div>${mappaBox()}<div id="repform"></div>
   <div class="filters">
     <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="repq" type="search" placeholder="Brano, artista, campione, produttore…" value="${esc(ui.repQ)}" aria-label="Cerca nel repertorio"></label>
     <div class="seg" id="segT"></div>
@@ -3230,6 +3245,173 @@ function hookStrip(pl) {
     <div class="hnames">${g.v.slice().sort((a, b) => a.salti - b.salti).map(s => `${esc(s.brano)} <span class="mono">${nf1(s.salti)}</span>`).join(" · ")}</div></div>`; }).join("")}
     <div class="haxis">${ticks.map(t => `<span style="left:${X(t)}%">${t}%</span>`).join("")}</div></div>`;
 }
+/* ================= grafici =================
+   Un grafico per ogni domanda. Si disegnano dopo la pagina, sulla larghezza vera; toccando un punto il dettaglio
+   esce nella riga sotto (.gread), così sul telefono il dito non lo copre. */
+const GRAF = {}, GRAF_W = new WeakMap();
+const grafDiv = (k, alt) => `<div class="graf" data-graf="${k}" data-alt="${esc(alt)}"></div><div class="gread" data-gread="${k}" aria-live="polite"></div>`;
+function grafDisegna() { document.querySelectorAll("[data-graf]").forEach(el => { const f = GRAF[el.dataset.graf]; if (f && el.clientWidth) { GRAF_W.set(el, el.clientWidth); f(el, h => { const r = document.querySelector(`[data-gread="${el.dataset.graf}"]`); if (r) r.innerHTML = h; }); } }); }
+let grafT; const grafRifai = () => { clearTimeout(grafT); grafT = setTimeout(grafDisegna, 120); };
+addEventListener("resize", () => { if ([...document.querySelectorAll("[data-graf]")].some(el => GRAF_W.get(el) !== el.clientWidth)) grafRifai(); });
+new MutationObserver(grafRifai).observe(document.documentElement, { attributes: true, attributeFilter: ["data-hub-theme", "data-hub-palette"] });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", grafRifai);
+/* tocco, mouse e frecce sullo stesso grafico: sceglie sempre la voce più vicina in orizzontale */
+/* quando arrivano dati nuovi la pagina si ridisegna: la scelta fatta resta */
+const GRAF_SEL = {};
+function grafTocco(k, svg, X, mostra) {
+  let i = -1; const vai = j => { i = Math.max(0, Math.min(X.length - 1, j)); GRAF_SEL[k] = i; mostra(i); };
+  if (GRAF_SEL[k] != null && GRAF_SEL[k] < X.length) vai(GRAF_SEL[k]);
+  const da = e => { const b = svg.getBoundingClientRect(), x = e.clientX - b.left; let k = 0; X.forEach((v, j) => { if (Math.abs(v - x) < Math.abs(X[k] - x)) k = j; }); vai(k); };
+  svg.addEventListener("pointerdown", da); svg.addEventListener("pointermove", e => { if (e.pointerType === "mouse" || e.pressure > 0) da(e); });
+  svg.addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); vai(i < 0 ? X.length - 1 : i + (e.key === "ArrowLeft" ? -1 : 1)); } });
+}
+const svgApri = (el, W, H) => `<svg viewBox="0 0 ${W} ${H}" height="${H}" tabindex="0" role="img" aria-label="${esc(el.dataset.alt)}">`;
+const passi = (lo, hi, p) => { const o = []; for (let v = Math.ceil(lo / p) * p; v <= hi + 1e-9; v += p) o.push(v); return o; };
+
+/* follower nel tempo, con sotto i soldi messi in promozioni */
+function folSerie() { const m = new Map(); (folIg() || { log: [] }).log.forEach(x => m.set(dToIso(x.d), x)); return [...m.values()].sort((a, b) => a.d - b.d); }
+function folCrescita(gg) { const L = folSerie(), z = L[L.length - 1]; if (!z) return null; const al = n => { const d = new Date(z.d); d.setDate(d.getDate() - n); return L.filter(x => x.d <= d).pop(); }, a = al(gg), b = al(gg * 2); const da = new Date(z.d); da.setDate(da.getDate() - gg); const promo = sum(DATA.promo.filter(x => { const d = pdate(x.inizio); return x.plat === "Instagram" && x.follow > 0 && d && d >= da && d <= z.d; }).map(x => x.follow)) || 0; return a && b ? { ora: z.n - a.n, prima: a.n - b.n, promo } : null; }
+GRAF.follower = (el, leggi) => {
+  const L = folSerie(), F = folIg(), W = el.clientWidth; if (L.length < 2) return;
+  const H = 262, sx = 40, dx = 12, su = 16, giu = 168, p0 = 196, p1 = 236, d0 = +L[0].d, d1 = +L[L.length - 1].d;
+  const alto = Math.max(F.passo, L[L.length - 1].n), lo = Math.floor((Math.min(...L.map(x => x.n)) - 5) / 50) * 50, X = d => sx + (d - d0) / (d1 - d0) * (W - sx - dx), Y = v => giu - (v - lo) / (alto - lo) * (giu - su);
+  const PR = new Map(); DATA.promo.filter(x => x.plat === "Instagram" && x.spesi > 0).forEach(x => { const d = pdate(x.inizio); if (d && +d >= d0 && +d <= d1) { const k = dToIso(d), o = PR.get(k) || { d, e: 0, L: [] }; o.e += x.spesi; o.L.push(x); PR.set(k, o); } });
+  const pr = [...PR.values()], pm = Math.max(1, ...pr.map(x => x.e)), pt = L.map(x => `${X(+x.d).toFixed(1)},${Y(x.n).toFixed(1)}`), z = L[L.length - 1];
+  const mesi = passi(0, 11, 1).map(i => new Date(L[0].d.getFullYear(), L[0].d.getMonth() + i, 1)).filter(d => +d > d0 && +d < d1);
+  el.innerHTML = svgApri(el, W, H) + passi(lo, alto, alto - lo > 260 ? 100 : 50).map(v => `<line x1="${sx}" x2="${W - dx}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${sx - 6}" y="${Y(v) + 4}" text-anchor="end">${fmtNum(v)}</text>`).join("")
+    + `<line x1="${sx}" x2="${W - dx}" y1="${Y(F.passo)}" y2="${Y(F.passo)}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${sx + 6}" y="${Y(F.passo) + 15}">traguardo ${fmtNum(F.passo)}${F.entro ? " entro il " + fmtShort(F.entro) : ""}</text>`
+    + `<polygon points="${sx},${giu} ${pt.join(" ")} ${X(d1)},${giu}" fill="var(--accent)" opacity=".1"/><polyline points="${pt.join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`
+    + `<circle cx="${X(d1)}" cy="${Y(z.n)}" r="5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/><text class="forte" x="${X(d1)}" y="${Y(z.n) - 11}" text-anchor="end">${fmtNum(z.n)}</text>`
+    + mesi.map(d => `<line x1="${X(+d)}" x2="${X(+d)}" y1="${giu}" y2="${giu + 5}" stroke="var(--muted)"/><text x="${X(+d) + 4}" y="${giu + 15}">${MOL[d.getMonth()]}</text>`).join("")
+    + pr.map(x => { const h = Math.max(3, x.e / pm * (p1 - p0)); return `<path d="M${X(+x.d) - 5},${p1}v${-(h - 3)}q0,-3 3,-3h4q3,0 3,3v${h - 3}z" fill="var(--g2)"/>`; }).join("") + pr.filter(x => x.e === pm).slice(0, 1).map(x => `<text class="forte" x="${X(+x.d) - 9}" y="${p0 + 11}" text-anchor="end">${fmtEur(x.e)}</text>`).join("") + `<line x1="${sx}" x2="${W - dx}" y1="${p1}" y2="${p1}" stroke="var(--line)"/><text x="${sx}" y="${H - 8}">Promozioni, nel giorno di partenza</text>`
+    + `<g class="cur" visibility="hidden"><line y1="${su}" y2="${p1}" stroke="var(--ink)" stroke-width="1"/><circle r="5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/></g></svg>`;
+  const T = L.map((x, i) => ({ x: X(+x.d), d: x.d, n: x.n, dif: i ? x.n - L[i - 1].n : 0 })), dett = i => { const t = T[i], prima = i ? +T[i - 1].d : 0, q = pr.filter(x => +x.d <= +t.d && +x.d > prima); return `<span><b>${fmtNum(t.n)}</b> follower <span class="sub">il ${fmtShort(t.d)}${t.dif ? `, ${t.dif > 0 ? "+" : ""}${t.dif} dal dato prima` : ""}${q.length ? `. Promozioni partite: ${esc([...new Set(q.flatMap(x => x.L.map(y => y.brano)))].join(", "))}, ${fmtEur(sum(q.map(x => x.e)))}` : ""}</span></span>`; };
+  leggi(`<span class="sub">Tocca il grafico per leggere un giorno.</span>`);
+  const svg = $("svg", el), g = $(".cur", el); grafTocco("follower", svg, T.map(t => t.x), i => { g.setAttribute("visibility", "visible"); g.firstChild.setAttribute("x1", T[i].x); g.firstChild.setAttribute("x2", T[i].x); g.lastChild.setAttribute("cx", T[i].x); g.lastChild.setAttribute("cy", Y(T[i].n)); leggi(dett(i)); });
+};
+const sparkFol = () => { const L = folSerie(); if (L.length < 3) return ""; const a = +L[0].d, b = +L[L.length - 1].d, lo = Math.min(...L.map(x => x.n)), hi = Math.max(...L.map(x => x.n)) || 1; return `<svg class="sparkl" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><polyline points="${L.map(x => `${((+x.d - a) / (b - a) * 118 + 1).toFixed(1)},${(31 - (x.n - lo) / (hi - lo || 1) * 28).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`; };
+
+/* salti, video dopo video: i punti sono i video, la linea è la media degli ultimi cinque */
+const saltiSerie = pl => DATA.stat.filter(s => s.plat === pl && s.date).map(pagDati).filter(x => x.salti != null).sort((a, b) => a.s.date - b.s.date).map(x => ({ s: x.s, v: x.salti, sp: x.spinte.length > 0 }));
+function saltiFrase(pl) {
+  const N = saltiSerie(pl).filter(x => !x.sp), a = N.slice(-5).map(x => x.v), b = N.slice(-10, -5).map(x => x.v); if (a.length < 5 || b.length < 4) return "";
+  const d = avg(a) - avg(b); return `Gli ultimi 5 video hanno in media <b>${nf1(avg(a))}%</b> di salti, i 5 prima <b>${nf1(avg(b))}%</b>: ${Math.abs(d) < 5 ? "più o meno come prima" : d > 0 ? "sta peggiorando" : "sta migliorando"}.`;
+}
+GRAF.salti = (el, leggi) => {
+  const L = saltiSerie(ui.plat), W = el.clientWidth; if (L.length < 3) return;
+  const H = 214, sx = 36, dx = 14, su = 12, giu = 178, lo = Math.floor((Math.min(GOAL, ...L.map(x => x.v)) - 3) / 10) * 10, hi = Math.ceil((Math.max(...L.map(x => x.v)) + 2) / 10) * 10;
+  const X = i => sx + 8 + i / (L.length - 1) * (W - sx - dx - 8), Y = v => giu - (v - lo) / (hi - lo) * (giu - su), N = L.map((x, i) => Object.assign({ i }, x)).filter(x => !x.sp), M = N.map((x, j) => j >= 4 ? [X(x.i), Y(avg(N.slice(j - 4, j + 1).map(y => y.v)))] : null).filter(Boolean);
+  const best = N.slice().sort((a, b) => a.v - b.v)[0], mesi = L.map((x, i) => i === 0 || x.s.date.getMonth() !== L[i - 1].s.date.getMonth() ? { i, m: MO[x.s.date.getMonth()] } : null).filter(Boolean).filter((m, j, A) => !A[j + 1] || X(A[j + 1].i) - X(m.i) > 30), bx = X(best.i), fine = bx > W * 0.6;
+  el.innerHTML = svgApri(el, W, H) + passi(lo, hi, 10).map(v => `<line x1="${sx}" x2="${W - dx}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${sx - 6}" y="${Y(v) + 4}" text-anchor="end">${v}%</text>`).join("")
+    + `<line x1="${sx}" x2="${W - dx}" y1="${Y(GOAL)}" y2="${Y(GOAL)}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 4"/>`
+    + mesi.map(m => `<text x="${X(m.i)}" y="${giu + 20}" text-anchor="middle">${m.m}</text>`).join("")
+    + `<polyline points="${M.map(m => m.map(v => v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`
+    + L.map((x, i) => `<circle cx="${X(i)}" cy="${Y(x.v)}" r="5" fill="${x.sp ? "var(--surface)" : "var(--accent)"}" stroke="${x.sp ? "var(--muted)" : "var(--surface)"}" stroke-width="2"/>`).join("")
+    + `<text class="forte" x="${bx + (fine ? -9 : 9)}" y="${Y(best.v) + 4}" text-anchor="${fine ? "end" : "start"}" paint-order="stroke" stroke="var(--surface)" stroke-width="4">${esc(taglia(best.s.brano, 22))}</text><circle class="cur" r="8" fill="none" stroke="var(--ink)" stroke-width="2" visibility="hidden"/></svg>`;
+  leggi(`<span class="sub">Più in basso è meglio. Tocca un punto per sapere che video è.</span>`);
+  const c = $(".cur", el); grafTocco("salti-" + ui.plat, $("svg", el), L.map((x, i) => X(i)), i => { const x = L[i]; c.setAttribute("cx", X(i)); c.setAttribute("cy", Y(x.v)); c.setAttribute("visibility", "visible"); leggi(`<span><b>${nf1(x.v)}%</b> ${esc(x.s.brano)} <span class="sub">${fmtShort(x.s.date)}${x.s.vis != null ? `, ${fmtNum(x.s.vis)} visualizzazioni` : ""}${x.sp ? ", spinto da una Storia: non entra nella media" : ""}</span></span>`); });
+};
+
+/* quanto costa un follow, promozione per promozione */
+function cpfBox() {
+  const P = DATA.promo.filter(x => x.plat === "Instagram" && x.spesi > 0 && x.follow > 0).map(x => ({ x, c: x.spesi / x.follow })).sort((a, b) => a.c - b.c), senza = DATA.promo.filter(x => x.plat === "Instagram" && x.spesi > 0 && !(x.follow > 0)); if (P.length < 3) return "";
+  const mx = P[P.length - 1].c, ok = P.filter(p => p.c <= 0.6), B = new Set(ok.map(p => p.x.brano));
+  return `<section class="sec"><div class="card pad gcardx"><h2>Quanto costa un follow</h2>${ok.length ? `<p>Sotto i 60 centesimi ${ok.length === 1 ? "c'è una promozione sola" : `ce ne sono ${ok.length}`}${B.size === 1 ? `, ${ok.length === 1 ? "" : "tutte "}con <b>${esc([...B][0])}</b>` : ""}.</p>` : ""}
+    <div class="cpf">${P.map(({ x, c }) => `<span class="n">${esc(x.brano)}<small>${esc(x.id)} · ${fmtNum(x.follow)} follow</small></span><span class="b"><i class="${c <= 0.6 ? "su" : ""}" style="width:calc((100% - 62px) * ${(c / mx).toFixed(3)})"></i><b>${fmtEur(c)}</b></span>`).join("")}</div>
+    <p class="sub" style="font-size:13px">Solo Instagram.${senza.length ? ` Manca il numero di follow di ${esc(senza.map(x => x.id).join(", "))}.` : ""}</p></div></section>`;
+}
+
+/* la stagione in una striscia: ogni colonna è un video, l'altezza è il punteggio, il colore è il suono */
+const SUONO_COL = { "Clean": "color-mix(in srgb, var(--muted) 45%, var(--surface))", "Bass synth": "var(--g1)", "Distorto": "var(--g2)", "Fretless": "var(--g3)" };
+const suonoCol = r => (r && SUONO_COL[r.suono]) || SUONO_COL.Clean;
+GRAF.stagione = (el, leggi) => {
+  const L = calFila().filter(x => x.v.season === ui.season), W = el.clientWidth, H = 104, b = W / L.length, t0 = today0(), oggi = L.findIndex(x => x.v.date >= t0);
+  el.innerHTML = svgApri(el, W, H) + [50, 100].map(v => `<line x1="0" x2="${W}" y1="${88 - v * 0.8}" y2="${88 - v * 0.8}" stroke="var(--line)"/>`).join("") + `<text x="0" y="${100 - 80 + 0}" visibility="hidden">100</text>`
+    + L.map((x, i) => { const sc = x.r && x.r.score != null ? x.r.score : null, h = sc == null ? 4 : sc * 0.8; return `<rect x="${(i * b + 1).toFixed(1)}" y="${(88 - h).toFixed(1)}" width="${Math.max(2, b - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${sc == null ? "var(--line)" : suonoCol(x.r)}"/>`; }).join("")
+    + `<line x1="0" x2="${W}" y1="88.5" y2="88.5" stroke="var(--muted)"/>${oggi > 0 ? `<path d="M${oggi * b},4V92" stroke="var(--ink)" stroke-width="1"/><text x="${Math.min(W - 30, oggi * b + 4)}" y="${H - 3}">oggi</text>` : ""}<rect class="cur" y="4" height="88" width="${b}" fill="none" stroke="var(--ink)" stroke-width="1.5" rx="2" visibility="hidden"/></svg>`;
+  leggi(`<span class="sub">Ogni colonna è un video, l'altezza sono i punti.</span>`);
+  const c = $(".cur", el); grafTocco("stagione-" + ui.season, $("svg", el), L.map((x, i) => (i + 0.5) * b), i => { const { v, r } = L[i]; c.setAttribute("x", i * b); c.setAttribute("visibility", "visible"); leggi(`<span><b>${esc(v.video || "Posto libero")}</b> <span class="sub">${fmtShort(v.date)}${r ? `, ${r.score != null ? fmtN(r.score) + " punti, " : ""}${esc(r.suono.toLowerCase())}` : ""}</span></span><a href="#calendario" data-vai="calendario|v-${v.src}-${v.row}">Apri</a>`); });
+};
+function stagioneLeg(n) { const c = {}; calFila().forEach(x => { if (x.v.season === n && x.r) { const k = SUONO_COL[x.r.suono] ? x.r.suono : "Clean"; c[k] = (c[k] || 0) + 1; } }); return `<div class="gleg">${Object.keys(SUONO_COL).filter(k => c[k]).map(k => `<span><i class="q" style="background:${SUONO_COL[k]}"></i>${k} ${c[k]}</span>`).join("")}</div>`; }
+
+/* ---------- nuvola 3D ----------
+   Tre misure vere, una per asse, senza librerie. Si gira trascinando di lato (di su e giù scorre la pagina).
+   punti: { x, y, z } tra 0 e 1 (y in alto), col, nome, etichetta, piede (la linea fino al pavimento), leggi */
+const NUV = {};
+function nuvola(k, el, leggi, punti, assi, aiuto) {
+  const S = NUV[k] = NUV[k] || { yaw: -0.62, pitch: 0.36, sel: null, visto: false }, W = el.clientWidth, H = Math.round(Math.min(W * 0.88, 460)), dpr = Math.min(3, devicePixelRatio || 1);
+  el.innerHTML = `<canvas tabindex="0" role="img" aria-label="${esc(el.dataset.alt)}" width="${W * dpr}" height="${H * dpr}" style="height:${H}px"></canvas>`;
+  const cv = $("canvas", el), g = cv.getContext("2d"), st = getComputedStyle(document.documentElement), C = n => st.getPropertyValue(n).trim(), INK = C("--ink"), MUT = C("--muted"), LIN = C("--line"), SUR = C("--surface"), FNT = C("--f-body") || "sans-serif", scala = Math.min(W * 0.55, (H - 34) / 1.5);
+  const colori = {}; punti.forEach(p => { if (!colori[p.col]) colori[p.col] = p.col.startsWith("--") ? C(p.col) : p.col; });
+  let P = [];
+  const pr = (x, y, z) => { x -= 0.5; y -= 0.5; z -= 0.5; const a = Math.cos(S.yaw), b = Math.sin(S.yaw), X = x * a - z * b, Z = x * b + z * a, c = Math.cos(S.pitch), d = Math.sin(S.pitch), Y = y * c + Z * d, D = Z * c - y * d, f = 2.6 / (2.6 + D); return { X: W / 2 + X * f * scala, Y: H * 0.5 - 0.17 * scala - Y * f * scala, D, f }; };
+  const linea = (a, b, col, w) => { const p = pr(...a), q = pr(...b); g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(p.X, p.Y); g.lineTo(q.X, q.Y); g.stroke(); };
+  const scrivi = (t, x, y, al, col, forte) => { g.font = `${forte ? "600 " : ""}12px ${FNT}`; g.textAlign = al; g.textBaseline = "middle"; const w = g.measureText(t).width, s = al === "right" ? x - w : al === "center" ? x - w / 2 : x, d = s < 2 ? 2 - s : s + w > W - 2 ? W - 2 - s - w : 0; g.lineWidth = 4; g.lineJoin = "round"; g.strokeStyle = SUR; g.strokeText(t, x + d, y); g.fillStyle = col; g.fillText(t, x + d, y); return [s + d - 2, y - 9, w + 4, 18]; };
+  const disegna = () => {
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    for (let i = 0; i <= 4; i++) { linea([i / 4, 0, 0], [i / 4, 0, 1], LIN, 1); linea([0, 0, i / 4], [1, 0, i / 4], LIN, 1); }
+    /* le due pareti in fondo, per dare profondità */
+    const fx = pr(0, 0.5, 0.5).D > pr(1, 0.5, 0.5).D ? 0 : 1, fz = pr(0.5, 0.5, 0).D > pr(0.5, 0.5, 1).D ? 0 : 1;
+    for (let i = 1; i <= 4; i++) { linea([fx, i / 4, 0], [fx, i / 4, 1], LIN, 1); linea([0, i / 4, fz], [1, i / 4, fz], LIN, 1); }
+    linea([fx, 0, fz], [fx, 1, fz], LIN, 1); linea([1 - fx, 0, fz], [1 - fx, 1, fz], LIN, 1); linea([fx, 0, 1 - fz], [fx, 1, 1 - fz], LIN, 1);
+    P = punti.map((p, i) => Object.assign(pr(p.x, p.y, p.z), { p, i })).sort((a, b) => b.D - a.D);
+    P.forEach(q => { if (q.p.piede) { const b = pr(q.p.x, 0, q.p.z); g.globalAlpha = 0.55; g.strokeStyle = colori[q.p.col]; g.lineWidth = 1.5; g.beginPath(); g.moveTo(q.X, q.Y); g.lineTo(b.X, b.Y); g.stroke(); g.fillStyle = colori[q.p.col]; g.beginPath(); g.ellipse(b.X, b.Y, 3, 1.6, 0, 0, 7); g.fill(); } g.globalAlpha = Math.max(0.35, Math.min(1, 0.72 - q.D * 0.75)); g.beginPath(); g.arc(q.X, q.Y, q.p.r * q.f, 0, 7); g.fillStyle = colori[q.p.col]; g.fill(); g.globalAlpha = 1; g.lineWidth = q.p.r > 5 ? 2 : 0.75; g.strokeStyle = SUR; g.stroke(); });
+    /* nomi degli assi sul lato vicino, all'estremo alto; poi le etichette che non si sovrappongono */
+    const box = [], libero = b => !box.some(o => b[0] < o[0] + o[2] && o[0] < b[0] + b[2] && b[1] < o[1] + o[3] && o[1] < b[1] + b[3]);
+    const fuori = (a, t) => { const q = pr(...a), o = pr(0.5, 0, 0.5); box.push(scrivi(t, q.X + (q.X < o.X ? -4 : 4), Math.min(H - 10, q.Y + 14), q.X < o.X - 30 ? "right" : q.X > o.X + 30 ? "left" : "center", MUT)); };
+    fuori([1, 0, 1 - fz], assi[0]); fuori([1 - fx, 0, 1], assi[2]);
+    const v = [[1 - fx, fz], [fx, 1 - fz]].map(c => pr(c[0], 1, c[1])).sort((a, b) => a.X - b.X)[0]; box.push(scrivi(assi[1], v.X, v.Y - 11, "center", MUT));
+    const sel = P.find(q => q.i === S.sel);
+    if (sel) { g.lineWidth = 2; g.strokeStyle = INK; g.beginPath(); g.arc(sel.X, sel.Y, sel.p.r * sel.f + 4, 0, 7); g.stroke(); }
+    (sel ? [sel] : []).concat(P.filter(q => q.p.etichetta && q !== sel).reverse()).forEach(q => { g.font = `600 12px ${FNT}`; const w = g.measureText(q.p.nome).width, dx = q.X + q.p.r * q.f + 6, sin = dx + w > W - 4, b = [sin ? q.X - q.p.r * q.f - 8 - w : dx - 2, q.Y - 9, w + 4, 18]; if (q === sel || libero(b)) box.push(scrivi(q.p.nome, sin ? q.X - q.p.r * q.f - 6 : dx, q.Y, sin ? "right" : "left", INK, true)); });
+  };
+  const mostra = () => leggi(S.sel != null && punti[S.sel] ? punti[S.sel].leggi() : `<span class="sub">${aiuto}</span>`);
+  if (S.sel != null && (!punti[S.sel] || punti[S.sel].nome !== S.nome)) S.sel = null;
+  let giu = null, anim = 0; const ferma = () => { cancelAnimationFrame(anim); };
+  cv.addEventListener("pointerdown", e => { ferma(); giu = { x: e.clientX, y: e.clientY, yaw: S.yaw, pitch: S.pitch, mosso: false }; try { cv.setPointerCapture(e.pointerId); } catch (err) {} });
+  cv.addEventListener("pointermove", e => { if (!giu) return; const dx = e.clientX - giu.x, dy = e.clientY - giu.y; if (Math.hypot(dx, dy) > 6) giu.mosso = true; if (!giu.mosso) return; S.yaw = giu.yaw - dx * 0.009; if (e.pointerType === "mouse") S.pitch = Math.max(0.05, Math.min(1.25, giu.pitch + dy * 0.007)); disegna(); });
+  cv.addEventListener("pointercancel", () => { giu = null; });
+  cv.addEventListener("pointerup", e => {
+    if (!giu) return; const mosso = giu.mosso; giu = null; if (mosso) return;
+    const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let m = null, d = 26; P.forEach(q => { const z = Math.hypot(q.X - x, q.Y - y) + q.D * 3; if (z < d) { d = z; m = q; } });
+    S.sel = m ? m.i : null; S.nome = m ? m.p.nome : ""; mostra(); disegna();
+  });
+  cv.addEventListener("keydown", e => { const m = { ArrowLeft: [0.12, 0], ArrowRight: [-0.12, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] }[e.key]; if (!m) return; e.preventDefault(); ferma(); S.yaw += m[0]; S.pitch = Math.max(0.05, Math.min(1.25, S.pitch + m[1])); disegna(); });
+  mostra(); disegna();
+  /* la prima volta che si vede fa un quarto di giro, così si capisce che è in tre dimensioni */
+  if (!S.visto && !matchMedia("(prefers-reduced-motion: reduce)").matches && window.IntersectionObserver) {
+    const fine = S.yaw, io = new IntersectionObserver(E => { if (!E.some(x => x.isIntersecting)) return; io.disconnect(); if (S.visto) return; S.visto = true; let t0 = 0; const passo = t => { if (!cv.isConnected) { S.yaw = fine; return; } t0 = t0 || t; const f = Math.min(1, (t - t0) / 2200); S.yaw = fine - 1.5 * Math.pow(1 - f, 3); disegna(); if (f < 1) anim = requestAnimationFrame(passo); }; anim = requestAnimationFrame(passo); }, { threshold: 0.35 });
+    io.observe(cv);
+  }
+}
+/* i video: quanto trattengono, quanto sono visti, quanto vale la linea */
+const spazioVideo = pl => DATA.stat.filter(s => s.plat === pl && s.vis > 0).map(s => { const d = pagDati(s), r = DATA.rep.find(x => norm(x.brano) === norm(s.brano) || norm(s.brano).startsWith(norm(x.brano) + " (")); return { s, salti: d.salti, vis: d.vis, sp: d.spinte.length > 0, sc: r ? r.score : null }; }).filter(x => x.salti != null && x.sc != null && x.vis > 0);
+GRAF.spazio = (el, leggi) => {
+  const L = spazioVideo(ui.plat); if (L.length < 5) return;
+  const sc = k => { const v = L.map(k), a = Math.min(...v), b = Math.max(...v); return x => 0.06 + (k(x) - a) / (b - a || 1) * 0.88; }, X = sc(x => 100 - x.salti), Y = sc(x => Math.log10(x.vis)), Z = sc(x => x.sc);
+  const top = new Set([L.slice().sort((a, b) => a.salti - b.salti)[0], L.slice().sort((a, b) => b.vis - a.vis)[0], L.slice().sort((a, b) => b.sc - a.sc)[0]]);
+  nuvola("spazio-" + ui.plat, el, leggi, L.map(x => ({ x: X(x), y: Y(x), z: Z(x), col: x.sp ? "--muted" : "--accent", r: 6, piede: true, nome: x.s.brano, etichetta: top.has(x), leggi: () => `<span><b>${esc(x.s.brano)}</b> <span class="sub">${nf1(x.salti)}% di salti, ${fmtNum(Math.round(x.vis))} visualizzazioni, linea da ${fmtN(x.sc)} punti${x.sp ? ". Spinto da una Storia" : ""}</span></span>` })), ["trattiene di più", "più visto", "linea più bella"], "Trascina di lato per girarlo, tocca un punto per leggerlo.");
+};
+/* il Repertorio: riff, gusto e notorietà */
+const mappaRep = () => DATA.rep.filter(r => r.score !== null && norm(r.stato) !== "scartato").map(r => ({ r, cal: DATA.byTitle.has(norm(r.brano)) }));
+GRAF.mappa = (el, leggi) => {
+  const tutti = mappaRep(), L = tutti.filter(x => ui.mappa === "liberi" ? !x.cal : ui.mappa === "calendario" ? x.cal : true), caso = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return n => ((h >>> (n * 8)) % 256 / 255 - 0.5) * 0.035; };
+  const alti = new Set(L.slice().sort((a, b) => b.r.score - a.r.score).filter(x => ui.mappa === "calendario" || !x.cal).slice(0, 4));
+  nuvola("mappa", el, leggi, L.map(x => { const j = caso(x.r.artista + x.r.brano), v = (n, i) => Math.max(0, Math.min(1, (n - 1) / 4 + j(i))); return { x: v(numIt(x.r.riff), 0), y: v(x.r.noto5, 1), z: v(numIt(x.r.gusto), 2), col: x.cal ? "--g2" : "--g1", r: 3.4, nome: x.r.brano, etichetta: alti.has(x), leggi: () => `<span><b>${esc(x.r.brano)}</b> ${esc(x.r.artista)} <span class="sub">${x.r.tier}, ${fmtN(x.r.score)} punti. Riff ${fmtN(numIt(x.r.riff))}, gusto ${fmtN(numIt(x.r.gusto))}, notorietà ${fmtN(x.r.noto5)}. ${x.cal ? "In calendario" : "Libero"}</span></span><button type="button" class="linkbtn" data-mapparep="${esc(x.r.brano)}">Apri</button>` }; }), ["riff più forte", "più noto", "ti piace di più"], "Trascina di lato per girarla, tocca un punto per vedere che brano è.");
+};
+function mappaBox() {
+  if (!ui.mappa) return "";
+  const L = mappaRep(), c = L.filter(x => x.cal).length, lib = L.filter(x => !x.cal && x.r.tier === "S").length;
+  return `<div class="card pad gcardx"><div class="sechead"><h2>Mappa del Repertorio</h2><button type="button" class="linkbtn" data-mappa="">Chiudi</button></div><p>I brani più forti e più noti stanno in alto a destra. Di <b>S</b> ancora liberi ne hai <b>${lib}</b>.</p>
+    <div class="seg">${[["tutti", "Tutti", L.length], ["liberi", "Liberi", L.length - c], ["calendario", "In calendario", c]].map(([k, l, n]) => `<button type="button" data-mappa="${k}" aria-pressed="${ui.mappa === k}">${l}<small>${n}</small></button>`).join("")}</div>
+    ${grafDiv("mappa", `Mappa in tre dimensioni di ${L.length} brani per riff, gusto e notorietà. L'elenco completo è sotto.`)}<div class="gleg"><span><i style="background:var(--g1)"></i>Liberi</span><span><i style="background:var(--g2)"></i>Usciti o in calendario</span></div></div>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-mappa],[data-mapparep]"); if (!b) return;
+  if (b.dataset.mapparep !== undefined) { ui.repQ = b.dataset.mapparep; ["repTier", "repBreve", "repWhere", "repGen", "repSuono"].forEach(k => { ui[k] = "tutti"; }); render(); $("#replist").scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+  ui.mappa = b.dataset.mappa; if (NUV.mappa) NUV.mappa.sel = null; render();
+});
+
 const NUM_TAB = [["obiettivi", "Obiettivi"], ["video", "Video"], ["promo", "Promozioni"], ["follower", "Follower"]];
 function vNum() {
   if (!NUM_TAB.some(t => t[0] === ui.numTab)) ui.numTab = "obiettivi";
@@ -3261,6 +3443,8 @@ function numVideo() {
   const pag = new Map(rows.map(r => [r, pagella(r)]));
   let h = `<section class="sec"><div class="seg" id="segP">${PLATS.map(x => `<button type="button" data-p="${x}" aria-pressed="${x === p}">${x}<small>${DATA.stat.filter(s => s.plat === x).length}</small></button>`).join("")}</div>
     <div class="tiles">${tiles.map(([l, v, s]) => `<div class="card tile"><span class="label">${l}</span><span class="big">${v}</span><span class="small">${s}</span></div>`).join("")}</div></section>`;
+  if (saltiSerie(p).length > 2) h += `<section class="sec"><div class="card pad gcardx"><h2>Come vanno i salti</h2>${saltiFrase(p) ? `<p>${saltiFrase(p)}</p>` : ""}${grafDiv("salti", `Percentuale di salti di ${saltiSerie(p).length} video su ${p}, in ordine di uscita. I numeri sono nell'elenco sotto.`)}<div class="gleg"><span><i style="background:var(--accent)"></i>Video</span><span><i class="l" style="background:var(--accent)"></i>Media degli ultimi 5</span><span><i class="l t"></i>Obiettivo ${GOAL}%</span>${saltiSerie(p).some(x => x.sp) ? `<span><i style="box-shadow:inset 0 0 0 2px var(--muted)"></i>Spinti da una Storia</span>` : ""}</div></div></section>`;
+  if (spazioVideo(p).length > 4) h += `<section class="sec"><div class="card pad gcardx"><h2>I video in 3D</h2><p>In alto a destra i video che vanno meglio: più visti, meno saltati, con la linea più bella.</p>${grafDiv("spazio", `Mappa in tre dimensioni di ${spazioVideo(p).length} video su ${p}: salti, visualizzazioni e punteggio della linea.`)}${spazioVideo(p).some(x => x.sp) ? `<div class="gleg"><span><i style="background:var(--accent)"></i>Video</span><span><i style="background:var(--muted)"></i>Spinti da una Storia</span></div>` : ""}</div></section>`;
   h += `<section class="sec"><div class="sechead"><h2>I video, dal più recente</h2><span class="count">${rows.length}</span></div><div class="card list">${rows.slice().reverse().map(r => {
     const kv = [["Copertura", r.cop != null ? fmtNum(r.cop) : ""], ["Tempo medio", r.tempo != null ? nf1(r.tempo) + " s" + (r.durata != null ? " su " + r.durata : "") : ""], ["Gancio", [r.gtipo, r.gparole != null ? r.gparole + " parole" : ""].filter(Boolean).join(" · ")], ["Like", r.like], ["Commenti", r.comm], ["Condivisioni", r.cond], ["Salvataggi", r.salv], ["Aggiornato", r.agg]].filter(x => x[1] !== "" && x[1] != null);
     return `<details class="x" data-k="n-${r.row}"><summary class="vrow">${r.date ? dateBox(r.date) : "<div></div>"}<div><div class="t">${esc(r.brano)}</div><div class="meta">${r.vis != null ? `<span class="it"><span class="sv">${fmtNum(r.vis)}</span>&nbsp;vis.</span>` : ""}${r.salti != null ? `<span class="it">salti&nbsp;${saltiTxt(r.salti)}</span>` : `<span class="chip">salti da inserire</span>`}${r.follow != null ? `<span class="it">${fmtNum(r.follow)} ${p === "YouTube" ? (r.follow === 1 ? "iscritto" : "iscritti") : "follow"}</span>` : ""}${pagChip(pag.get(r))}</div></div></summary><div class="more flat">${pagBox(pag.get(r))}${noteBox(r.note, r.inb, "nn-" + r.row)}<dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl><div><button class="btn" type="button" data-editstat="${esc(r.id)}">Aggiorna i numeri</button></div></div></details>`;
@@ -3288,7 +3472,7 @@ function numPromo() {
       <div class="card tile"><span class="label">${MOL[today0().getMonth()]}</span><span class="big ${M.spesi > PROMO_MESE ? "att" : ""}">${fmtEur(M.spesi)}</span><span class="small">di ${PROMO_MESE} € al mese</span></div>
       <div class="card tile"><span class="label">Costo a follow</span><span class="big">${M.cpf != null ? fmtEur(M.cpf) : "–"}</span><span class="small">media del mese</span></div>
       ${best ? `<div class="card tile"><span class="label">La migliore</span><span class="big">${fmtEur(best.spesi / best.follow)}</span><span class="small">${esc(best.brano)}, ${esc(best.id)}</span></div>` : ""}
-      <div class="card tile"><span class="label">Speso in tutto</span><span class="big">${fmtEur(sum(pr.map(x => x.spesi || 0)))}</span><span class="small">${pr.filter(x => x.spesi > 0).length} promozioni</span></div></div></section>
+      <div class="card tile"><span class="label">Speso in tutto</span><span class="big">${fmtEur(sum(pr.map(x => x.spesi || 0)))}</span><span class="small">${pr.filter(x => x.spesi > 0).length} promozioni</span></div></div></section>${cpfBox()}
     <section class="sec"><div class="sechead"><h2>Le promozioni, dalla più recente</h2></div><div class="card list">${pr.map(x => {
       const cpf = x.follow > 0 && x.spesi != null ? x.spesi / x.follow : null, st = promoStato(x), testo = [st === x.stato ? "" : x.stato, x.note].filter(Boolean).join(" | ");
       return `<details class="x" data-k="pr-${esc(x.id)}"><summary class="pa"><div class="t">${esc(x.brano)}</div><div class="meta"><span class="chip ${st === "Attiva" ? "st-pubblicato" : st === "Pianificata" ? "st-programmato" : ""}">${esc(st)}</span><span>${esc([x.plat, x.inizio && x.inizio.slice(0, 5)].filter(Boolean).join(" · "))}</span><span class="mono">${esc(x.id)}</span></div>
@@ -3298,10 +3482,11 @@ function numPromo() {
 }
 function numFollower() {
   const L = DATA.obi.log.slice().reverse(); if (!L.length) return `<div class="card empty">Nessun registro follower nel foglio.</div>`;
-  return `<section class="sec">${lastFolLine()}<div class="card list">${L.map((r, i) => {
+  const K = folCrescita(14);
+  return `<section class="sec">${folSerie().length > 2 ? `<div class="card pad gcardx"><h2>Follower Instagram</h2>${K ? `<p><b>${K.ora >= 0 ? "+" : ""}${K.ora}</b> negli ultimi 14 giorni, contro ${K.prima >= 0 ? "+" : ""}${K.prima} nei 14 prima.${K.promo ? ` Almeno ${K.promo} arrivano dalle promozioni.` : ""}</p>` : ""}${grafDiv("follower", "Follower Instagram nel tempo e soldi messi in promozioni. I numeri giorno per giorno sono nell'elenco sotto.")}</div>` : ""}${lastFolLine()}<details class="fold"><summary>Giorno per giorno<span class="count" style="margin-left:auto;margin-right:8px">${L.length}</span></summary><div class="in flush"><div class="list">${L.map((r, i) => {
     const pr = L[i + 1], d = pdate(r[0]), dif = pr && nIt(r[1]) != null && nIt(pr[1]) != null ? nIt(r[1]) - nIt(pr[1]) : null;
     return `<div class="vrow">${dateBox(d)}<div><div class="t">${esc(fmtNum(nIt(r[1]) ?? 0))} <span class="sub" style="font-weight:400;font-size:14px">Instagram</span>${dif ? ` <span class="sv ${dif > 0 ? "ok" : "no"}" style="font-size:13px">${dif > 0 ? "+" : ""}${dif}</span>` : ""}${r[3] ? `<span class="sub" style="font-weight:400;font-size:14px"> · ${esc(r[3])} YouTube</span>` : ""}</div>${r[7] ? `<div class="sub" style="margin-top:4px">${noteBox(r[7], r[7].length > 110 ? taglia(noteParts(r[7])[0].replace(/^Dato di Andrea[^.(]*(\([^)]*\))?\.?\s*/, "") || r[7], 100) : "", "fl-" + (L.length - i))}</div>` : ""}</div></div>`;
-  }).join("")}</div></section>`;
+  }).join("")}</div></div></details></section>`;
 }
 const fmtEur = v => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
 AFTER.numeri = () => {
