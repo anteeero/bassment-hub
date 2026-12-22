@@ -382,6 +382,16 @@ details.filtri > summary::before { content: "+"; font-family: var(--f-mono); }
 details.filtri[open] > summary::before { content: "–"; }
 details.filtri > summary b { color: var(--ink); font-weight: 500; margin-right: 10px; }
 details.filtri > .filters { padding-top: 6px; }
+/* sfide a due */
+.sfide { max-width: 620px; }
+.sfc { display: grid; gap: 10px; }
+.sfc h2 { margin: 0; overflow-wrap: anywhere; }
+.sfb { min-height: 48px; }
+.sfvs { text-align: center; color: var(--muted); font: 600 14px var(--f-display); margin: -4px 0; }
+.sfalt { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sfalt .btn { min-height: 44px; }
+.sfm { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; align-items: baseline; }
+.sfm .mono { white-space: nowrap; } .sfm b.ok { color: var(--ok); } .sfm b.no { color: var(--warn); }
 /* promozioni */
 .pnum { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; font-size: 12px; color: var(--muted); }
 .pnum b { display: block; font: 600 16px var(--f-mono); color: var(--ink); }
@@ -1148,9 +1158,9 @@ function parseAll(raw) {
 
 /* ================= stato della pagina ================= */
 let RAW = Object.assign({}, SNAP);
-const ui = { repSort: "punteggio", repBreve: "tutti", repSuono: "tutti", disQ: "", disSt: "daascoltare", disPi: "tutte", plat: "Instagram", season: 1, calF: "tutti", calQ: "", repQ: "", repTier: "tutti", repWhere: "tutti", repGen: "tutti", repShown: 60, numTab: "obiettivi", paF: "dafare", paChi: "tutti" };
+const ui = { repSort: "punteggio", repBreve: "tutti", repSuono: "tutti", disQ: "", disSt: "daascoltare", disPi: "tutte", plat: "Instagram", season: 1, calF: "tutti", calQ: "", repQ: "", repTier: "tutti", repWhere: "tutti", repGen: "tutti", repShown: 60, sfDove: "bozze", numTab: "obiettivi", paF: "dafare", paChi: "tutti" };
 try { const s = JSON.parse(localStorage.getItem("registro-ui") || "{}"); Object.assign(ui, s, { repShown: 60 }); } catch (e) {}
-function saveUi() { try { localStorage.setItem("registro-ui", JSON.stringify({ numTab: ui.numTab, paF: ui.paF, paChi: ui.paChi, season: ui.season, calF: ui.calF, repTier: ui.repTier, repWhere: ui.repWhere, repGen: ui.repGen, repSuono: ui.repSuono, repSort: ui.repSort, repBreve: ui.repBreve, plat: ui.plat, disSt: ui.disSt, disPi: ui.disPi })); } catch (e) {} }
+function saveUi() { try { localStorage.setItem("registro-ui", JSON.stringify({ sfDove: ui.sfDove, numTab: ui.numTab, paF: ui.paF, paChi: ui.paChi, season: ui.season, calF: ui.calF, repTier: ui.repTier, repWhere: ui.repWhere, repGen: ui.repGen, repSuono: ui.repSuono, repSort: ui.repSort, repBreve: ui.repBreve, plat: ui.plat, disSt: ui.disSt, disPi: ui.disPi })); } catch (e) {} }
 if (!["S", "A", "B", "C", "D", "?", "tutti"].includes(ui.repTier)) ui.repTier = "tutti";
 if (!["punteggio", "tier"].includes(ui.repSort)) ui.repSort = "punteggio";
 if (!["tutti", "brevi", "davalutare"].includes(ui.repBreve)) ui.repBreve = "tutti";
@@ -1948,12 +1958,13 @@ const afterSet = () => {
   const sl = $("#setlink"); if (sl) sl.onclick = () => window.hubSetup();
   const cr = $("#capreload"); if (cr) cr.onclick = () => { toast("Ricarico le didascalie…"); loadCaptions(true); };
 };
-const VIEWS = { impostazioni: vSet, oggi: vOggi, calendario: vCal, foto: vFoto, storie: vStorie, reddit: vReddit, suono: vSuono, registra: vReg, repertorio: vRep, dischi: vDis, numeri: vNum, check: () => "", rete: vRete, condivisioni: vCond, account: vAcc, legenda: vLeg, piano: vPiano };
+const VIEWS = { impostazioni: vSet, oggi: vOggi, calendario: vCal, foto: vFoto, storie: vStorie, reddit: vReddit, suono: vSuono, registra: vReg, repertorio: vRep, sfide: vSfide, dischi: vDis, numeri: vNum, check: () => "", rete: vRete, condivisioni: vCond, account: vAcc, legenda: vLeg, piano: vPiano };
 const ALIAS = { altro: "dischi" };
 const IC = {
   oggi: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
   calendario: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   registra: '<rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/>',
+  sfide: '<path d="M8 4 4 8l4 4M4 8h11M16 12l4 4-4 4M20 16H9"/>',
   repertorio: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   dischi: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3a9 9 0 0 1 9 9"/>',
   foto: '<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
@@ -1975,7 +1986,7 @@ const IC = {
 /* [sezione, nome nel menu del PC, nome nella barra in basso] */
 const MENU = [
   ["Ogni giorno", [["oggi", "Oggi"], ["calendario", "Calendario"], ["piano", "Piano d'azione", "Piano"], ["numeri", "Numeri"]]],
-  ["Brani", [["repertorio", "Repertorio"], ["registra", "Ordine di registrazione", "Registrare"], ["dischi", "Dischi da scremare", "Dischi"]]],
+  ["Brani", [["repertorio", "Repertorio"], ["sfide", "Sfide a due", "Sfide"], ["registra", "Ordine di registrazione", "Registrare"], ["dischi", "Dischi da scremare", "Dischi"]]],
   ["Altri contenuti", [["foto", "Post foto", "Foto"], ["storie", "Storie"], ["reddit", "Reddit"], ["suono", "Video Suono", "Suono"]]],
   ["Persone", [["condivisioni", "Condivisioni", "Condivisi"], ["rete", "Rete · produttori", "Rete"], ["account", "Account da studiare", "Account"]]],
   ["Strumenti", [["check", "Check del mix", "Check"], ["legenda", "Legenda"], ["impostazioni", "Impostazioni", "Opzioni"]]]
@@ -2314,9 +2325,157 @@ function repFilter(ignore) {
     return true;
   });
 }
+/* ================= sfide a due: il Gusto lo decidono i confronti ================= */
+/* Anteprime: iTunes Search API, 30 secondi in streaming, senza chiave (circa 20 ricerche al minuto).
+   Gli indirizzi restano solo in memoria: i brani non si salvano. */
+const antKey = s => norm(s).replace(/\((?:feat|ft|with|con|prod)[^)]*\)|\[[^\]]*\]|\s(?:feat|ft)\.?\s.*$/g, "").replace(/&/g, "and").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+function scegliAnt(res, artista, brano) {
+  const t = antKey(brano).replace(/ /g, ""), nomi = artista.split(/,|&| feat\.? | x /i).map(antKey).filter(Boolean);
+  let best = null;
+  (res || []).forEach(x => {
+    if (!x.previewUrl) return;
+    const xt = antKey(x.trackName).replace(/ /g, ""), xa = " " + antKey(x.artistName) + " ";
+    if (!nomi.some(n => xa.includes(" " + n + " "))) return;
+    /* Apple censura alcuni titoli ("B***h"): gli asterischi valgono qualunque lettera */
+    const cens = /\*/.test(x.trackName) && new RegExp("^" + norm(x.trackName).replace(/\(.*$/, "").split(/\*+/).map(z => z.replace(/[^\p{L}\p{N}]+/gu, "")).join(".{1,6}") + "$", "u").test(t);
+    let p = xt === t || cens ? 3 : xt.startsWith(t) || (t.startsWith(xt) && xt.length > 3) ? 1 : 0; if (!p) return;
+    const altro = norm(x.trackName + " " + x.collectionName);
+    if (!/instrumental|remix|live/.test(norm(brano))) p -= /remix|karaoke|tribute|slowed|sped|a ?cappella/.test(altro) ? 1.5 : /\blive\b|instrumental/.test(altro) ? 0.5 : 0;
+    if (!best || p > best.p) best = { p, url: x.previewUrl, link: x.trackViewUrl };
+  });
+  return best && best.p > 0 ? best : null;
+}
+const ANT = new Map();
+function anteprima(r) {
+  const k = r.artista + "|" + r.brano;
+  if (!ANT.has(k)) ANT.set(k, (async () => {
+    const q = (r.artista.split(",")[0] + " " + r.brano.replace(/\((?:feat|ft)[^)]*\)/i, "")).trim();
+    for (const paese of ["IT", "US"]) {
+      const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&country=${paese}&media=music&entity=song&limit=50`);
+      if (!res.ok) throw new Error("itunes " + res.status);
+      const b = scegliAnt((await res.json()).results, r.artista, r.brano); if (b) return b;
+    }
+    return null;
+  })().catch(() => { ANT.delete(k); return null; }));
+  return ANT.get(k);
+}
+const SF_N = 10, SF_K = 0.3;
+const SF_DOVE = [["bozze", "2ª e 3ª stagione"], ["riserva", "Riserva"], ["tutti", "Tutti"]];
+let SFI = null, SF_CODA = Promise.resolve();
+let SF_FATTE = {};
+try { SF_FATTE = JSON.parse(localStorage.getItem("hub-sfide") || "{}"); } catch (e) {}
+const sfAudio = new Audio(); sfAudio.preload = "none";
+const sfNome = r => r.artista + "|" + r.brano;
+const sfTrova = (row, brano) => DATA.rep.find(r => r.row === row && r.brano === brano);
+const sfPool = () => DATA.rep.filter(r => numIt(r.gusto) !== null && norm(r.stato) !== "scartato" && (ui.sfDove === "tutti" || (ui.sfDove === "riserva" ? norm(r.stagione) === "riserva" : /bozza/.test(norm(r.stagione)))));
+/* prima chi ha fatto meno sfide, contro un brano di Gusto vicino: sono i confronti che dicono di più */
+function sfCoppia() {
+  const P = sfPool(), volte = r => (SF_FATTE[sfNome(r)] || []).length, viste = SFI ? SFI.visti : new Set();
+  if (P.length < 2) return null;
+  const caso = new Map(P.map(r => [r, Math.random()])), ord = P.slice().sort((a, b) => (viste.has(sfNome(a)) - viste.has(sfNome(b))) || volte(a) - volte(b) || caso.get(a) - caso.get(b));
+  for (const a of ord) {
+    const gia = new Set(SF_FATTE[sfNome(a)] || []), ga = numIt(a.gusto);
+    const b = P.filter(x => x !== a && !gia.has(sfNome(x)) && norm(x.brano) !== norm(a.brano))
+      .sort((x, y) => (viste.has(sfNome(x)) - viste.has(sfNome(y))) || (Math.abs(numIt(x.gusto) - ga) + volte(x) * 0.15 + caso.get(x) * 0.1) - (Math.abs(numIt(y.gusto) - ga) + volte(y) * 0.15 + caso.get(y) * 0.1))[0];
+    if (b) return Math.random() < 0.5 ? [a, b] : [b, a];
+  }
+  return null;
+}
+/* esito: 1 vince a, 0 vince b, 0,5 pari. Battere un brano più forte vale di più */
+function sfConto(ga, gb, esito) {
+  const atteso = 1 / (1 + Math.pow(10, gb - ga)), d = SF_K * (esito - atteso), r2 = x => Math.round(Math.min(5, Math.max(1, x)) * 100) / 100;
+  return [r2(ga + d), r2(gb - d)];
+}
+function sfNuova() {
+  sfFerma();
+  const c = sfCoppia(); SFI.coppia = c ? c.map(r => ({ row: r.row, brano: r.brano })) : null;
+  if (c) c.forEach(r => { SFI.visti.add(sfNome(r)); anteprima(r).then(() => sfDisegna()); });
+}
+function sfInizia() { SFI = { n: 0, visti: new Set(), mosse: [], coppia: null }; sfNuova(); }
+function sfFerma() { sfAudio.pause(); if (SFI) SFI.suona = null; }
+function sfScheda(r, i) {
+  const k = sfNome(r), st = r.stagione.replace(/\s*\(bozza\)/i, "");
+  return `<div class="card pad sfc" data-lato="${i}"><div><h2>${esc(r.brano)}</h2><div class="sub">${esc(r.artista)}</div></div><div class="chips">${r.suono ? `<span class="chip">${esc(r.suono)}</span>` : ""}${st ? `<span class="chip">${esc(st)}</span>` : ""}</div>
+    <div class="eact"><span data-ant="${esc(k)}"></span><a class="linkbtn" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(r.artista + " " + r.brano)}">Brano intero ↗</a></div>
+    <button type="button" class="btn primary sfb" data-sfida="${i === 0 ? 1 : 0}">Scelgo questa</button></div>`;
+}
+/* aggiorna solo i tasti di ascolto, senza ridisegnare la pagina */
+function sfDisegna() {
+  document.querySelectorAll("[data-ant]").forEach(async el => {
+    const [artista, brano] = [el.dataset.ant.slice(0, el.dataset.ant.indexOf("|")), el.dataset.ant.slice(el.dataset.ant.indexOf("|") + 1)];
+    el.innerHTML = el.innerHTML || `<span class="sub" style="font-size:13px">Cerco l'anteprima…</span>`;
+    const a = await anteprima({ artista, brano }); if (!el.isConnected) return;
+    const on = SFI && SFI.suona === el.dataset.ant;
+    el.innerHTML = a ? `<button type="button" class="btn sfplay" data-ascolta="${esc(el.dataset.ant)}" aria-pressed="${on}">${on ? "❚❚ Ferma" : "▶ Ascolta"}</button> <a class="sub" style="font-size:12px" href="${esc(a.link)}" target="_blank" rel="noopener">da iTunes ↗</a>` : `<span class="sub" style="font-size:13px">Anteprima non disponibile</span>`;
+  });
+}
+sfAudio.addEventListener("ended", () => { sfFerma(); sfDisegna(); });
+function sfMossa(m) {
+  return m.map(x => `<div class="sfm"><span>${esc(x.brano)}</span><span class="mono">${x.da == null ? "Gusto " + String(x.g1).replace(".", ",") : `${fmtN(x.da)} → <b class="${x.a > x.da ? "ok" : x.a < x.da ? "no" : ""}">${fmtN(x.a)}</b>`}${x.t1 !== x.t0 ? ` <span class="chip">${esc(x.t0)} → ${esc(x.t1)}</span>` : ""}</span></div>`).join("");
+}
+function vSfide() {
+  if (!SFI) sfInizia();
+  if (SFI.coppia && !SFI.coppia.every(c => sfTrova(c.row, c.brano))) sfNuova();
+  const seg = `<div class="seg">${SF_DOVE.map(([k, l]) => `<button type="button" data-sfdove="${k}" aria-pressed="${ui.sfDove === k}">${l}</button>`).join("")}</div>`, ult = SFI.mosse[SFI.mosse.length - 1];
+  let h = `<section class="sec sfide"><div class="sechead"><h1>Sfide a due</h1><span class="count">${Math.min(SFI.n + 1, SF_N)} di ${SF_N}</span></div>${seg}`;
+  if (SFI.n >= SF_N) {
+    const per = new Map(); SFI.mosse.flat().forEach(x => { const p = per.get(x.brano); per.set(x.brano, p ? Object.assign({}, p, { a: x.a, g1: x.g1, t1: x.t1 }) : x); });
+    const L = [...per.values()].sort((x, y) => (y.a - y.da) - (x.a - x.da)), tier = L.filter(x => x.t0 !== x.t1).length;
+    return h + `<div class="card pad" style="display:grid;gap:12px"><h2>Fatto, ${SF_N} sfide</h2><p class="sub" style="margin:0">${tier ? `${tier === 1 ? "Un brano ha" : tier + " brani hanno"} cambiato tier.` : "Nessun brano ha cambiato tier."} I punteggi sono già aggiornati nel foglio.</p>${sfMossa(L)}<div class="eact"><button type="button" class="btn primary" data-sfaltre>Altre ${SF_N}</button><a class="btn" href="#repertorio" style="text-decoration:none">Repertorio</a></div></div></section>`;
+  }
+  if (!SFI.coppia) return h + `<div class="card empty">Hai già confrontato tutti i brani di questo gruppo.</div></section>`;
+  const [a, b] = SFI.coppia.map(c => sfTrova(c.row, c.brano));
+  h += `<h2>Quale linea è più bella?</h2>${sfScheda(a, 0)}<div class="sfvs">contro</div>${sfScheda(b, 1)}
+    <div class="sfalt"><button type="button" class="btn" data-sfida="0.5">Pari</button><button type="button" class="btn" data-sfida="salta">Non li ricordo</button></div>`;
+  if (ult) h += `<div class="card pad" style="display:grid;gap:6px"><div class="sechead"><span class="label">Ultima sfida</span><button type="button" class="linkbtn" data-sfannulla>Annulla</button></div>${sfMossa(ult)}</div>`;
+  return h + `<p class="sub" style="margin:0;font-size:13px">La scelta cambia il Gusto dei due brani, quindi punteggio e tier. Le anteprime di 30 secondi sono fornite da iTunes.</p></section>`;
+}
+AFTER.sfide = sfDisegna;
+/* le scritture vanno in coda una alla volta, così si può passare subito alla sfida dopo */
+function sfScrivi(mosse, verso) {
+  const daFare = mosse.filter(x => x.g0 !== x.g1).map(x => ({ row: x.row, brano: x.brano, gusto: verso ? x.g1 : x.g0, tier: x.t0 === x.t1 ? null : verso ? x.t1 : x.t0 }));
+  SF_CODA = SF_CODA.then(async () => {
+    for (const x of daFare) { await writeCell("rep", x.row, "gusto", x.brano, x.gusto); if (x.tier !== null) await writeCell("rep", x.row, "tier", x.brano, x.tier); const k = x.row + x.brano, v = SF_VAL.get(k); if (v && v.g === x.gusto) SF_VAL.delete(k); }
+  }).catch(e => { SFI = null; SF_VAL.clear(); toast(WERR[e && e.code] || "Non sono sicuro che la sfida sia arrivata nel foglio: rileggo i dati.", true); goLive(true); if (view === "sfide") render(); });
+}
+/* valori già decisi ma non ancora scritti: la sfida dopo deve partire da questi */
+const SF_VAL = new Map();
+const sfOra = r => SF_VAL.get(r.row + r.brano) || { g: numIt(r.gusto), t: r.tierRaw };
+document.addEventListener("click", async e => {
+  const el = e.target.closest && e.target.closest("[data-sfida],[data-ascolta],[data-sfdove],[data-sfaltre],[data-sfannulla]"); if (!el) return;
+  if (el.dataset.ascolta) {
+    const k = el.dataset.ascolta; if (SFI.suona === k) { sfFerma(); sfDisegna(); return; }
+    const a = await anteprima({ artista: k.slice(0, k.indexOf("|")), brano: k.slice(k.indexOf("|") + 1) }); if (!a || !SFI) return;
+    sfAudio.src = a.url; SFI.suona = k; sfDisegna();
+    sfAudio.play().catch(err => { if (err.name !== "AbortError") { sfFerma(); sfDisegna(); toast("L'anteprima non parte: prova con “Brano intero”.", true); } });
+    return;
+  }
+  if (el.dataset.sfdove) { ui.sfDove = el.dataset.sfdove; saveUi(); sfInizia(); render(); return; }
+  if (el.hasAttribute("data-sfaltre")) { sfInizia(); render(); scrollTo(0, 0); return; }
+  if (el.hasAttribute("data-sfannulla")) {
+    const m = SFI.mosse.pop(); if (!m) return; SFI.n--;
+    m.forEach(x => { SF_VAL.set(x.row + x.brano, { g: x.g0, t: x.t0 }); const L = SF_FATTE[x.nome]; if (L) L.pop(); });
+    sfSalva(); sfScrivi(m, false); sfFerma(); SFI.coppia = m.map(x => ({ row: x.row, brano: x.brano })); render(); return;
+  }
+  if (!mcp) { toast(WERR.no_mcp, true); return; }
+  const R = SFI.coppia.map(c => sfTrova(c.row, c.brano)); if (R.some(r => !r)) { sfNuova(); render(); return; }
+  if (el.dataset.sfida === "salta") { sfNuova(); render(); return; }
+  const P = R.map(sfOra), G = sfConto(P[0].g, P[1].g, +el.dataset.sfida);
+  const m = R.map((r, i) => {
+    const punti = v => valuta(Object.assign({}, r, { gusto: v })).score, da = punti(P[i].g), a = punti(G[i]), t1 = a == null ? P[i].t : scoreTier(a);
+    SF_VAL.set(r.row + r.brano, { g: G[i], t: t1 });
+    return { row: r.row, brano: r.brano, nome: sfNome(r), g0: P[i].g, g1: G[i], da, a, t0: P[i].t, t1 };
+  });
+  m.forEach((x, i) => { (SF_FATTE[x.nome] = SF_FATTE[x.nome] || []).push(m[1 - i].nome); });
+  SFI.mosse.push(m); SFI.n++; sfSalva(); sfScrivi(m, true);
+  if (SFI.n < SF_N) sfNuova(); else sfFerma();
+  render(); scrollTo(0, 0);
+});
+function sfSalva() { try { localStorage.setItem("hub-sfide", JSON.stringify(SF_FATTE)); } catch (e) {} }
+
 function vRep() {
   return `<section class="sec"><h1>Repertorio</h1>
-  <div class="eact"><button class="btn primary" type="button" data-openrep>+ Aggiungi un brano</button></div><div id="repform"></div>
+  <div class="eact"><button class="btn primary" type="button" data-openrep>+ Aggiungi un brano</button><a class="btn" href="#sfide" style="text-decoration:none">Sfide a due</a></div><div id="repform"></div>
   <div class="filters">
     <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="repq" type="search" placeholder="Brano, artista, campione, produttore…" value="${esc(ui.repQ)}" aria-label="Cerca nel repertorio"></label>
     <div class="seg" id="segT"></div>
