@@ -388,7 +388,9 @@ details.filtri > .filters { padding-top: 6px; }
 /* sfide a due */
 .sfide { max-width: 620px; }
 .sfc { display: grid; gap: 10px; }
-.sfc h2 { margin: 0; overflow-wrap: anywhere; }
+.sfc h2, .sfc h3 { margin: 0; overflow-wrap: anywhere; }
+.props { display: grid; gap: 10px; } .props h3 { margin: 0; }
+.qrow { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; } .qrow small { color: var(--muted); } .qrow .tier { width: 24px; height: 24px; font-size: 12px; display: inline-grid; }
 .sfb { min-height: 48px; }
 .sfvs { text-align: center; color: var(--muted); font: 600 14px var(--f-display); margin: -4px 0; }
 .sfalt { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -957,7 +959,7 @@ let DATA = {};
 function parseSeason(rows, n) {
   rows = rows || [];
   const c = cols(rows[0], { sett: "Sett.", data: "Data di pubblicazione", video: "Video", artista: "Artista", formato: "Formato", noto: "Notorietà", origine: "Origine del basso", gancio: "Gancio", perche: "Perché qui", stato: "Stato", outfit: "Outfit", basso: "Basso", prog: "Programmato", tt: "TikTok pubblicato", yt: "YouTube pubblicato" });
-  const videos = [], notes = [], legend = [];
+  const videos = [], notes = [], legend = [], liberi = [];
   let inNotes = false;
   rows.slice(1).forEach((r, i) => {
     const d = pdate(g(r, c.data));
@@ -965,6 +967,7 @@ function parseSeason(rows, n) {
       videos.push({ season: n, src: "s" + n, row: i + 2, sett: g(r, c.sett), date: d, video: g(r, c.video), artista: g(r, c.artista), formato: g(r, c.formato), noto: g(r, c.noto), origine: g(r, c.origine), gancio: g(r, c.gancio), perche: g(r, c.perche), stato: g(r, c.stato), outfit: g(r, c.outfit), basso: g(r, c.basso), prog: truthy(g(r, c.prog)), tt: truthy(g(r, c.tt)), yt: truthy(g(r, c.yt)) });
       return;
     }
+    if (d && !inNotes) { liberi.push({ season: n, src: "s" + n, row: i + 2, sett: g(r, c.sett), date: d, video: "", artista: "", formato: g(r, c.formato), noto: "", origine: "", gancio: "", perche: "", stato: g(r, c.stato), outfit: g(r, c.outfit), basso: g(r, c.basso), prog: false, tt: false, yt: false, libero: true }); return; }
     const a = g(r, 0);
     if (a === "Come è costruito") { inNotes = true; return; }
     if (inNotes && a && r.slice(1).every(x => !String(x || "").trim())) notes.push(a);
@@ -972,7 +975,7 @@ function parseSeason(rows, n) {
     if (k && v) legend.push({ k, v });
     else if (k && !a) legend.push(k.length < 45 ? { h: k } : { p: k });
   });
-  return { n, videos, notes, legend, cols: c };
+  return { n, videos, liberi, notes, legend, cols: c };
 }
 /* ---------- valutazione dei brani (D-11, scheda Repertorio colonne S-Y) ---------- */
 const VAL_COLS = { spot: "Ascolti Spotify", riff: "Basso = riff", storia: "Storia", gusto: "Gusto", breve: "Reel brevi", stima: "Stima Claude", attacco: "Attacco" };
@@ -1236,7 +1239,7 @@ function heroCap(v) {
 }
 function videoMore(v) {
   const kv = [["Gancio", frase(v.gancio)], ["Origine del basso", v.origine], ["Formato", v.formato], ["Notorietà", v.noto], ["Stagione", v.season + "ª · sett. " + v.sett]].filter(x => x[1]);
-  return `<div class="more">${pubBox(v)}${capBlock(v)}${noteBox(v.perche, "", "vp-" + v.src + "-" + v.row)}<dl class="kv">${kv.map(([k, x]) => `<dt>${k}</dt><dd>${esc(x)}</dd>`).join("")}</dl><details class="storico mod" data-k="vm-${v.src}-${v.row}"><summary>Modifica basso, outfit, gancio e note</summary>${videoEdit(v)}</details></div>`;
+  return `<div class="more">${pubBox(v)}${capBlock(v)}${noteBox(v.perche, "", "vp-" + v.src + "-" + v.row)}${propBox(v)}<dl class="kv">${kv.map(([k, x]) => `<dt>${k}</dt><dd>${esc(x)}</dd>`).join("")}</dl><details class="storico mod" data-k="vm-${v.src}-${v.row}"><summary>Modifica basso, outfit, gancio e note</summary>${videoEdit(v)}</details></div>`;
 }
 /* Stato di pubblicazione. Nel foglio sono tre colonne (Stato, Programmato, YouTube pubblicato): qui diventano due righe di pulsanti. */
 const IG_FASI = [["montare", "Da montare"], ["montato", "Montato"], ["programmato", "Programmato"], ["pubblicato", "Pubblicato"]];
@@ -1282,6 +1285,7 @@ function videoRow(v, opts = {}) {
     v.basso ? `<span class="it">${bassDot(v.basso)}${esc(v.basso)}</span>` : "",
     v.outfit ? `<span class="it">${outfitSw(v.outfit)}${esc(v.outfit.replace(/^\d+\s*·\s*/, ""))}</span>` : ""
   ].filter(Boolean).join("");
+  if (v.libero) return `<details class="x" data-k="v-${v.src}-${v.row}"><summary class="vrow">${dateBox(v.date)}<div><div class="t">Posto libero</div><div class="meta">Tocca per tre proposte</div></div></summary><div class="more">${propBox(v)}</div></details>`;
   return `<details class="x" data-k="v-${v.src}-${v.row}"><summary class="vrow ${opts.noPast ? "" : cls}">${dateBox(v.date)}<div><div class="t">${esc(v.video)}</div><div class="meta"><button class="artist" type="button" data-artist="${esc(v.artista)}">${esc(v.artista)}</button>${meta}</div></div></summary>${videoMore(v)}</details>`;
 }
 function repRow(r) {
@@ -2292,14 +2296,142 @@ function calMatch(v) {
   if (ui.calF === "dafare" && s !== "idea") return false;
   if (ui.calF === "pronti" && !["montato", "programmato"].includes(s)) return false;
   if (ui.calF === "usciti" && s !== "pubblicato") return false;
+  if (ui.calF === "rivedere" && !(CAL_AVV.get(v.src + "-" + v.row) || []).length) return false;
   if (ui.calF === "verificare" && norm(v.origine) !== "da verificare") return false;
   if (ui.calQ) { const q = norm(ui.calQ); if (!norm([v.video, v.artista, v.basso, v.outfit, v.perche, frase(v.gancio)].join(" ")).includes(q)) return false; }
   return true;
 }
+/* ---------- cosa scelgo adesso? tre proposte per un posto libero o al posto di un brano ancora da registrare ----------
+   Regole di Andrea dalle note delle stagioni: circa 10 S, 18 A e 24 B ogni 52 video; 6 italiani, un brano per artista italiano
+   e almeno due stranieri in mezzo; stesso artista (o famiglia) non prima di quattro settimane; mai due synth, due distorti,
+   due fretless o due reel brevi di fila; mai tre chicche di fila. */
+const QUOTA = { S: 10, A: 18, B: 24 }, QUOTA_IT = 6, GIORNI_ART = 28;
+const FAMIGLIE = [["wu-tang", "wu-tang clan", "method man", "ol' dirty bastard", "gza", "rza", "raekwon", "ghostface killah", "masta killa", "inspectah deck", "u-god", "cappadonna", "gravediggaz"],
+  ["tribe", "a tribe called quest", "q-tip"], ["doom", "madvillain", "mf doom", "quasimoto", "danger doom"], ["dre", "dr. dre", "snoop dogg", "2pac", "n.w.a", "n.w.a."],
+  ["de la soul", "gorillaz"], ["fugees", "lauryn hill", "ms. lauryn hill"]];
+const artisti = a => norm(a).replace(/\(.*?\)/g, "").split(/\s*(?:,|&|\bfeat\.?\b|\bft\.?\b|\bcon\b)\s*/).filter(Boolean).map(x => { const f = FAMIGLIE.find(F => F.includes(x)); return f ? f[0] : x; });
+const artVicini = (a, b) => { const B = artisti(b); return artisti(a).some(x => B.includes(x)); };
+const repDi = v => { const r = v && !v.libero && DATA.rep.find(x => norm(x.brano) === norm(v.video)); return r || null; };
+const eBreve = v => /breve/.test(norm(v && v.formato)), eChicca = v => norm(v && v.noto) === "chicca";
+const notoRep = r => r.noto || (r.noto5 === null ? "" : r.noto5 >= 2.5 ? "Noto" : "Chicca");
+const cambiabile = v => v.libero || norm(v.stato) === "idea" && dayDiff(v.date) >= 0;
+/* il calendario di tutte le stagioni in fila, con il brano del Repertorio accanto a ogni data */
+let CAL_FILA = null, CAL_DI = null;
+function calFila() {
+  if (CAL_DI !== DATA) { CAL_DI = DATA; CAL_FILA = DATA.all.concat(DATA.seasons.flatMap(s => s.liberi)).sort((a, b) => a.date - b.date).map(v => ({ v, r: repDi(v) })); }
+  return CAL_FILA;
+}
+/* cosa non va se in quel posto ci sta quel brano; "breve" dice se il video è un reel breve */
+function regole(F, i, r, noto) {
+  const out = [], v = F[i].v, V = [F[i - 1], F[i + 1]].filter(x => x && x.v.video), it = repGen(r) === "it";
+  const vic = F.filter((x, j) => j !== i && x.v.video && Math.abs(dayDiff(x.v.date) - dayDiff(v.date)) < GIORNI_ART && artVicini(r.artista, x.r ? x.r.artista + ", " + x.v.artista : x.v.artista));
+  if (vic.length) out.push(`${vic[0].v.artista.split(",")[0]} è già il ${fmtShort(vic[0].v.date)} con ${vic[0].v.video}`);
+  ["Bass synth", "Distorto", "Fretless"].forEach(s => { const x = r.suono === s && V.find(y => y.r && y.r.suono === s); if (x) out.push(`due ${{ "Bass synth": "bass synth", Distorto: "distorti", Fretless: "fretless" }[s]} di fila, con ${x.v.video}`); });
+  if (eBreve(v)) { const x = V.find(y => eBreve(y.v)); if (x) out.push(`due reel brevi di fila, con ${x.v.video}`); }
+  if (it) {
+    /* nella prima stagione gli italiani sono più fitti per scelta: lì conta solo che non siano due di fila */
+    const x = (v.season === 1 ? [-1, 1] : [-2, -1, 1, 2]).map(d => F[i + d]).find(y => y && y.r && repGen(y.r) === "it"); if (x) out.push(`italiani troppo vicini, con ${x.v.video}`);
+    if (v.season > 1 && F.some((y, j) => j !== i && y.v.season === v.season && y.r && repGen(y.r) === "it" && artVicini(r.artista, y.r.artista))) out.push("lo stesso artista italiano due volte in stagione");
+  }
+  if (norm(noto) === "chicca") { const c = j => F[j] && eChicca(F[j].v); if (c(i - 1) && c(i - 2) || c(i - 1) && c(i + 1) || c(i + 1) && c(i + 2)) out.push("tre chicche di fila"); }
+  return out;
+}
+const CAL_AVV = new Map();
+function calControlla() {
+  const F = calFila(); CAL_AVV.clear();
+  F.forEach((x, i) => { if (x.v.libero || !x.r || !cambiabile(x.v)) return; const a = regole(F, i, x.r, x.v.noto); if (["C", "D"].includes(x.r.tier)) a.push(`tier ${x.r.tier}`); if (a.length) CAL_AVV.set(x.v.src + "-" + x.v.row, a); });
+}
+function conta(s, senza) {
+  const o = { S: 0, A: 0, B: 0, C: 0, D: 0, it: 0, n: 0 };
+  calFila().forEach(({ v, r }) => { if (v.season !== s || v === senza || !r) return; o.n++; if (o[r.tier] !== undefined) o[r.tier]++; if (repGen(r) === "it") o.it++; });
+  return o;
+}
+function quotaBox(s) {
+  const c = conta(s.n), k = [...CAL_AVV.keys()].filter(x => x.startsWith("s" + s.n + "-")).length + s.liberi.length;
+  return `<div class="card pad" style="display:grid;gap:8px;margin-bottom:14px"><div class="qrow">${["S", "A", "B"].map(t => `<span><span class="tier ${t}">${t}</span> <b class="mono">${c[t]}</b><small>/${QUOTA[t]}</small></span>`).join("")}${c.C + c.D ? `<span><span class="tier C">C</span> <b class="mono">${c.C + c.D}</b></span>` : ""}<span>Italiani <b class="mono">${c.it}</b><small>/${QUOTA_IT}</small></span></div>
+    <div class="sub" style="font-size:13px">${k ? `<button type="button" class="linkbtn" data-rived style="font-size:13px">${k === 1 ? "Un posto" : k + " posti"} da rivedere</button>. ` : ""}Apri un brano ancora da registrare per avere tre alternative.</div></div>`;
+}
+const PROP = { k: "", visti: new Set() };
+function proposte(v) {
+  const F = calFila(), i = F.findIndex(x => x.v.src === v.src && x.v.row === v.row); if (i < 0) return [];
+  const ora = F[i].r, c = conta(v.season, F[i].v), itOra = ora && repGen(ora) === "it";
+  const tier = ["S", "A", "B"].filter(t => c[t] < QUOTA[t] || ora && ora.tier === t && t !== "S");
+  const C = DATA.rep.filter(r => r.score !== null && tier.includes(r.tier) && norm(r.stato) !== "scartato" && !DATA.byTitle.has(norm(r.brano)) && !PROP.visti.has(sfNome(r))
+    && (!eBreve(v) || r.breve) && (repGen(r) !== "it" || itOra || v.season > 1 && c.it < QUOTA_IT)
+    && !(r.suono === "Fretless" && v.basso && v.basso !== "Gustavo") && !regole(F, i, r, notoRep(r)).length)
+    .map(r => ({ r, p: r.score - (r.stima ? 4 : 0) })).sort((a, b) => b.p - a.p);
+  const out = [], libero = x => !out.some(o => o.r === x.r || artVicini(o.r.artista, x.r.artista)), metti = (x, perche) => { if (x) out.push({ r: x.r, perche }); };
+  metti(C[0], "Il punteggio più alto tra i brani adatti");
+  /* il secondo cambia suono, restando tra i migliori; il terzo è il più conosciuto */
+  const alti = C.slice(0, 40), suoni = [F[i - 1], F[i + 1]].map(x => x && x.r && x.r.suono).concat(out.map(o => o.r.suono));
+  metti(alti.find(x => libero(x) && !suoni.includes(x.r.suono)) || alti.find(x => libero(x) && x.r.suono !== (out[0] && out[0].r.suono)) || alti.find(libero), "");
+  if (out[1]) out[1].perche = out[1].r.suono && out[1].r.suono !== out[0].r.suono ? `Se vuoi un altro suono: ${out[1].r.suono.toLowerCase()}` : "Il secondo punteggio più alto";
+  metti(alti.filter(libero).sort((a, b) => (b.r.noto5 || 0) - (a.r.noto5 || 0) || b.p - a.p)[0], "Il più ascoltato su Spotify tra i migliori");
+  return out;
+}
+function propBox(v) {
+  if (!cambiabile(v)) return "";
+  const k = v.src + "-" + v.row, avv = CAL_AVV.get(k) || [], a = avv.length ? `<div class="sub" style="font-size:14px"><b>Da rivedere:</b> ${esc(avv.join("; "))}.</div>` : "";
+  if (PROP.k !== k && !v.libero) return `${a}<div class="eact"><button type="button" class="btn" data-prop="${k}">Tre alternative</button></div>`;
+  if (PROP.k !== k) return `<div class="eact"><button type="button" class="btn primary" data-prop="${k}">Tre proposte</button></div>`;
+  const P = proposte(v), c = conta(v.season, v.libero ? null : calFila().find(x => x.v.src === v.src && x.v.row === v.row).v);
+  return `${a}<div class="props"><div class="sechead"><h3>Cosa scelgo adesso?</h3><button type="button" class="linkbtn" data-prop="">Chiudi</button></div>
+    ${P.map(({ r, perche }) => `<div class="card pad sfc"><div class="sechead" style="flex-wrap:nowrap"><h3>${esc(r.brano)}</h3><span class="tier ${esc(r.tier)}">${esc(r.tier)}</span></div><div class="sub">${esc(r.artista)}</div>
+      <div class="chips">${scoreChip(r)}${r.suono ? `<span class="chip">${esc(r.suono)}</span>` : ""}${notoRep(r) ? `<span class="chip">${esc(notoRep(r))}</span>` : ""}</div>
+      <div style="font-size:14px">${esc(perche)}.${c[r.tier] < QUOTA[r.tier] ? ` Di ${r.tier} ne hai ${c[r.tier]} su ${QUOTA[r.tier]}.` : ""}</div>
+      <div class="eact"><span class="sfant" data-ant="${esc(sfNome(r))}"></span><button type="button" class="btn primary" data-metti="${r.row}" data-brano="${esc(r.brano)}" data-posto="${k}">${v.libero ? "Metti qui" : "Metti al suo posto"}</button></div></div>`).join("") || `<p class="sub" style="margin:0">Non trovo altri brani che rispettano le regole per questo posto.</p>`}
+    <div class="eact">${P.length === 3 ? `<button type="button" class="btn" data-altri="${esc(JSON.stringify(P.map(x => sfNome(x.r))))}">Altri tre</button>` : ""}${PROP.visti.size ? `<button type="button" class="linkbtn" data-prop="${k}">Ricomincia</button>` : ""}</div></div>`;
+}
+/* lo scambio: prima si controlla che la riga sia ancora quella, poi si scrive il blocco Video…Perché in una volta sola */
+const SC_F = ["video", "artista", "formato", "noto", "origine", "gancio", "perche"];
+/* un titolo come 081 va scritto come testo, altrimenti il foglio lo legge 81 */
+const soloNumeri = t => /^\s*[\d.,:\/%-]+\s*$/.test(t) ? "'" + String(t).trim() : safeTxt(t);
+async function scambia(src, row, prima, dopo, su, giu, stagSu, stagGiu) {
+  const c = DATA.seasons[+src[1] - 1].cols, ix = SC_F.map(f => c[f]);
+  if (ix.some((x, j) => !(x >= 0) || j && x !== ix[0] + j)) throw { code: "no_col" };
+  if (su) await writeCell("rep", su.row, "stagione", su.brano, stagSu);
+  await writeCell(src, row, "perche", prima.video, dopo.perche);
+  await mcp.callTool("Google Sheets", "update_values", { spreadsheetId: SHEET_ID, range: `'${TITLES[src]}'!${colL(ix[0])}${row}:${colL(ix[6])}${row}`, values: [SC_F.map(f => soloNumeri(dopo[f]))] }, { cache: false });
+  if (giu) await writeCell("rep", giu.row, "stagione", giu.brano, stagGiu);
+}
+let SCAMBIO = null; try { SCAMBIO = JSON.parse(localStorage.getItem("hub-scambio")); } catch (e) {}
+const scSalva = x => { SCAMBIO = x; try { localStorage.setItem("hub-scambio", JSON.stringify(x)); } catch (e) {} };
+const stagNome = n => { const m = new Map(); DATA.rep.forEach(r => { if (r.stagione.startsWith(n + "ª")) m.set(r.stagione, (m.get(r.stagione) || 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1]).map(x => x[0])[0] || n + "ª stagione"; };
+function scambioBox() {
+  const x = SCAMBIO; if (!x || Date.now() - x.t > 7 * 864e5) return "";
+  const v = DATA.seasons[+x.src[1] - 1].videos.find(y => y.row === x.row); if (!v || norm(v.video) !== norm(x.dopo.video)) return "";
+  return `<div class="card pad" style="display:grid;gap:6px;margin-bottom:14px"><div class="sechead"><span class="label">Ultimo cambio</span><button type="button" class="linkbtn" data-scannulla>Annulla</button></div><div><b>${esc(x.dopo.video)}</b> il ${fmtShort(v.date)}${x.prima.video ? `, al posto di ${esc(x.prima.video)} (tornato in Riserva)` : ""}.</div></div>`;
+}
+document.addEventListener("click", async e => {
+  const el = e.target.closest && e.target.closest("[data-prop],[data-altri],[data-metti],[data-scannulla]"); if (!el) return;
+  if (el.dataset.prop !== undefined) { PROP.k = el.dataset.prop; PROP.visti.clear(); sfFerma(); render(); return; }
+  if (el.dataset.altri) { JSON.parse(el.dataset.altri).forEach(x => PROP.visti.add(x)); sfFerma(); render(); return; }
+  if (!mcp) { toast(WERR.no_mcp, true); return; }
+  if (el.disabled) return;
+  sfFerma(); document.querySelectorAll("[data-metti],[data-scannulla]").forEach(b => { b.disabled = true; });
+  try {
+    if (el.dataset.metti) {
+      const [src, row] = el.dataset.posto.split("-"), s = DATA.seasons[+src[1] - 1], v = s.videos.concat(s.liberi).find(x => x.row === +row), r = sfTrova(+el.dataset.metti, el.dataset.brano), ora = repDi(v);
+      if (!v || !r || !cambiabile(v)) throw { code: "moved" };
+      const prima = {}, raw = RAW[src][+row - 1] || []; SC_F.forEach(f => { prima[f] = String(raw[s.cols[f]] ?? ""); });
+      const dopo = { video: r.brano, artista: r.artista, formato: v.formato || "Cover", noto: notoRep(r), origine: r.origine || "Da verificare", gancio: "?", perche: `${v.video ? `Al posto di ${v.video}` : "In un posto libero"} (${todayIt()}, scelto da Andrea tra le proposte dell'Hub). Tier ${r.tier}, ${fmtN(r.score)}${r.suono ? ", " + r.suono.toLowerCase() : ""}.` };
+      await scambia(src, +row, prima, dopo, r, ora, stagNome(s.n), "Riserva");
+      scSalva({ t: Date.now(), src, row: +row, prima, dopo, su: { row: r.row, brano: r.brano, stagione: r.stagione }, giu: ora ? { row: ora.row, brano: ora.brano, stagione: ora.stagione } : null });
+      toast(`${r.brano} è in calendario il ${fmtShort(v.date)}.`);
+    } else {
+      const x = SCAMBIO; if (!x) return;
+      const v = DATA.seasons[+x.src[1] - 1].videos.find(y => y.row === x.row); if (!v || !cambiabile(v)) throw { code: "moved" };
+      await scambia(x.src, x.row, x.dopo, x.prima, x.giu, x.su, x.giu ? x.giu.stagione : "", x.su.stagione);
+      scSalva(null); toast(x.prima.video ? `${x.prima.video} è tornato al suo posto.` : "Il posto è di nuovo libero.");
+    }
+    PROP.k = ""; PROP.visti.clear(); await goLive(true); if (view === "calendario") render();
+  } catch (err) { toast(WERR[err && err.code] || "Non sono sicuro che il cambio sia arrivato nel foglio: rileggo i dati, controlla quel giorno.", true); goLive(true); if (view === "calendario") render(); }
+});
+
 function vCal() {
   const S = DATA.seasons;
   const segS = S.map(s => { const v = s.videos; const r = v.length ? fmtShort(v[0].date) + " – " + fmtShort(v[v.length - 1].date) : ""; return `<button type="button" data-season="${s.n}" aria-pressed="${ui.season === s.n}">${s.n}ª stagione<small>${r}</small></button>`; }).join("");
-  const F = [["tutti", "Tutti"], ["usciti", "Usciti"], ["pronti", "Montati"], ["dafare", "Da registrare"], ["verificare", "Basso da verificare"]];
+  const F = [["tutti", "Tutti"], ["usciti", "Usciti"], ["pronti", "Montati"], ["dafare", "Da registrare"], ["rivedere", "Da rivedere"], ["verificare", "Basso da verificare"]];
   return `<section class="sec"><h1>Calendario</h1>
     <div class="filters"><div class="seg" id="segS">${segS}</div><div class="seg" id="segF">${F.map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${ui.calF === k}">${l}</button>`).join("")}</div>
     <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="calq" type="search" placeholder="Filtra per brano, artista, basso, outfit…" value="${esc(ui.calQ)}" aria-label="Filtra il calendario"></label></div>
@@ -2307,12 +2439,13 @@ function vCal() {
 }
 function calList() {
   const s = DATA.seasons.find(x => x.n === ui.season) || DATA.seasons[0];
-  const vids = s.videos.filter(calMatch);
+  calControlla();
+  const vids = s.videos.concat(ui.calQ || !["tutti", "dafare", "rivedere"].includes(ui.calF) ? [] : s.liberi).sort((a, b) => a.date - b.date).filter(v => v.libero || calMatch(v));
   const t0 = today0();
   const weeks = []; let cur = null;
   vids.forEach(v => { if (!cur || cur.sett !== v.sett) { cur = { sett: v.sett, items: [] }; weeks.push(cur); } cur.items.push(v); });
-  let h = `<div class="count" style="margin-bottom:10px">${vids.length} video su ${s.videos.length}</div>`;
-  if (!vids.length) h += `<div class="card empty">Nessun video con questi filtri.</div>`;
+  let h = scambioBox() + quotaBox(s) + `<div class="count" style="margin-bottom:10px">${vids.filter(v => !v.libero).length} video su ${s.videos.length}${s.liberi.length ? ` · ${s.liberi.length === 1 ? "un posto libero" : s.liberi.length + " posti liberi"}` : ""}</div>`;
+  if (!vids.length) h += `<div class="card empty">${ui.calF === "rivedere" ? "Tutto in regola: nessun posto da rivedere." : "Nessun video con questi filtri."}</div>`;
   let lineDone = false;
   h += `<div style="display:grid;gap:12px">`;
   weeks.forEach(w => {
@@ -2323,12 +2456,13 @@ function calList() {
   });
   h += `</div>`;
   if (s.notes.length) h += `<details class="fold" style="margin-top:16px"><summary>Come è costruita la ${s.n}ª stagione</summary><div class="in notes">${s.notes.map(p => `<p>${esc(p)}</p>`).join("")}</div></details>`;
-  $("#callist").innerHTML = h;
+  $("#callist").innerHTML = h; sfDisegna();
 }
 AFTER.calendario = () => {
   calList();
   $("#segS").onclick = e => { const b = e.target.closest("button"); if (!b) return; ui.season = +b.dataset.season; saveUi(); render(); };
   $("#segF").onclick = e => { const b = e.target.closest("button"); if (!b) return; ui.calF = b.dataset.f; KEEP.cal.clear(); saveUi(); $("#segF").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); calList(); };
+  $("#callist").onclick = e => { if (e.target.closest("[data-rived]")) $("#segF [data-f=rivedere]").click(); };
   $("#calq").oninput = e => { ui.calQ = e.target.value; KEEP.cal.clear(); calList(); };
   const el = $("#todayline") || $("#nowweek");
   if (el && !calScrolled) { calScrolled = true; setTimeout(() => el.scrollIntoView({ block: "center" }), 60); }
