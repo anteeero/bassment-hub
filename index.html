@@ -2326,9 +2326,9 @@ function repFilter(ignore) {
   });
 }
 /* ================= sfide a due: il Gusto lo decidono i confronti ================= */
-/* Anteprime: iTunes Search API, 30 secondi in streaming, senza chiave (circa 20 ricerche al minuto).
-   Gli indirizzi restano solo in memoria: i brani non si salvano. */
-const antKey = s => norm(s).replace(/\((?:feat|ft|with|con|prod)[^)]*\)|\[[^\]]*\]|\s(?:feat|ft)\.?\s.*$/g, "").replace(/&/g, "and").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/* Anteprime di 30 secondi in streaming, senza chiave: prima Deezer, poi iTunes per quello che manca
+   (Apple nella ricerca dà solo le versioni censurate). Gli indirizzi restano in memoria: i brani non si salvano. */
+const antKey = s => norm(s).replace(/\((?:feat|ft|with|con|prod|da verificare|da confermare|titolo da)[^)]*\)|\[[^\]]*\]|\s(?:feat|ft)\.?\s.*$/g, "").replace(/&/g, "and").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 function scegliAnt(res, artista, brano) {
   const t = antKey(brano).replace(/ /g, ""), nomi = artista.split(/,|&| feat\.? | x /i).map(antKey).filter(Boolean);
   let best = null;
@@ -2345,19 +2345,75 @@ function scegliAnt(res, artista, brano) {
   });
   return best && best.p > 0 ? best : null;
 }
+/* Deezer risponde solo come script: gira in un riquadro isolato, che non vede né la pagina né i dati dell'Hub */
+let DZ = null, dzN = 0;
+const DZ_ATT = new Map();
+function deezer(q) {
+  if (!DZ) DZ = new Promise(ok => {
+    const f = document.createElement("iframe");
+    f.hidden = true; f.title = ""; f.setAttribute("sandbox", "allow-scripts"); f.referrerPolicy = "no-referrer";
+    f.srcdoc = `<script>addEventListener("message", e => {
+      const { id, q } = e.data, s = document.createElement("script"), via = r => { delete window["c" + id]; s.remove(); parent.postMessage({ dz: id, r }, "*"); };
+      window["c" + id] = via; s.onerror = () => via(null);
+      s.src = "https://api.deezer.com/search?limit=40&output=jsonp&callback=c" + id + "&q=" + encodeURIComponent(q); document.head.append(s);
+    });<\/script>`;
+    f.onload = () => ok(f); document.body.append(f);
+    addEventListener("message", e => {
+      if (e.source !== f.contentWindow || !e.data || !DZ_ATT.has(e.data.dz)) return;
+      DZ_ATT.get(e.data.dz)(e.data.r); DZ_ATT.delete(e.data.dz);
+    });
+  });
+  return DZ.then(f => new Promise((ok, no) => {
+    const id = ++dzN, fine = setTimeout(() => { DZ_ATT.delete(id); no(new Error("deezer lento")); }, 8000);
+    DZ_ATT.set(id, r => {
+      clearTimeout(fine);
+      if (!r || !Array.isArray(r.data)) return no(new Error("deezer"));
+      ok(r.data.filter(x => /^https:\/\/[\w.-]+\.dzcdn\.net\//.test(x.preview)).map(x => ({ trackName: String(x.title), artistName: String(x.artist && x.artist.name), collectionName: String(x.album && x.album.title), previewUrl: x.preview, trackViewUrl: "https://www.deezer.com/track/" + (+x.id) })));
+    });
+    f.contentWindow.postMessage({ id, q }, "*");
+  }));
+}
+const antPulito = s => s.replace(/\((?:feat|ft|da verificare|da confermare|titolo da)[^)]*\)/i, "").trim(), antTitolo = r => antPulito(r.brano);
+async function daDeezer(r) {
+  const A = r.artista.split(",").map(antPulito), t = antTitolo(r);
+  let best = null;
+  for (const q of [`${A[0]} ${t}`, `artist:"${A[0]}" track:"${t}"`, t].concat(A[1] ? `${A[1]} ${t}` : [])) {
+    const b = scegliAnt(await deezer(q), r.artista, r.brano);
+    if (b && (!best || b.p > best.p)) best = b;
+    if (best && best.p >= 2.5) break;
+  }
+  /* gli indirizzi di Deezer valgono circa un quarto d'ora */
+  return best && Object.assign(best, { fonte: "Deezer", scade: (+(best.url.match(/exp=(\d+)/) || [])[1] || Date.now() / 1000 + 600) * 1000 - 60000 });
+}
+async function daItunes(r) {
+  for (const paese of ["IT", "US"]) {
+    const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(antPulito(r.artista.split(",")[0]) + " " + antTitolo(r))}&country=${paese}&media=music&entity=song&limit=50`);
+    if (!res.ok) throw new Error("itunes " + res.status);
+    const b = scegliAnt((await res.json()).results, r.artista, r.brano); if (b) return Object.assign(b, { fonte: "iTunes", scade: Infinity });
+  }
+  return null;
+}
+/* brani che nessuna delle due fonti ha: si riprova dopo 30 giorni */
+let SENZA = {};
+try { SENZA = JSON.parse(localStorage.getItem("hub-senza-anteprima") || "{}"); } catch (e) {}
+const SENZA_ORA = new Set(), senzaAnt = k => SENZA_ORA.has(k) || Date.now() - (SENZA[k] || 0) < 30 * 864e5;
 const ANT = new Map();
+/* un'anteprima, null se il brano non ce l'ha, errore se non risponde nessuno */
 function anteprima(r) {
-  const k = r.artista + "|" + r.brano;
-  if (!ANT.has(k)) ANT.set(k, (async () => {
-    const q = (r.artista.split(",")[0] + " " + r.brano.replace(/\((?:feat|ft)[^)]*\)/i, "")).trim();
-    for (const paese of ["IT", "US"]) {
-      const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&country=${paese}&media=music&entity=song&limit=50`);
-      if (!res.ok) throw new Error("itunes " + res.status);
-      const b = scegliAnt((await res.json()).results, r.artista, r.brano); if (b) return b;
-    }
-    return null;
-  })().catch(() => { ANT.delete(k); return null; }));
-  return ANT.get(k);
+  const k = r.artista + "|" + r.brano, c = ANT.get(k);
+  if (c && !(c.scade < Date.now())) return c.p;
+  const v = { scade: Infinity };
+  v.p = (async () => {
+    let dz = true, a = null;
+    try { a = await daDeezer(r); } catch (e) { dz = false; }
+    if (!a) try { a = await daItunes(r); } catch (e) { if (!dz) throw e; }
+    if (a) v.scade = a.scade;
+    else { SENZA_ORA.add(k); if (dz) { SENZA[k] = Date.now(); try { localStorage.setItem("hub-senza-anteprima", JSON.stringify(SENZA)); } catch (e) {} } }
+    return a;
+  })();
+  v.p.catch(() => { if (ANT.get(k) === v) ANT.delete(k); });
+  ANT.set(k, v);
+  return v.p;
 }
 const SF_N = 10, SF_K = 0.3;
 const SF_DOVE = [["bozze", "2ª e 3ª stagione"], ["riserva", "Riserva"], ["tutti", "Tutti"]];
@@ -2370,7 +2426,8 @@ const sfTrova = (row, brano) => DATA.rep.find(r => r.row === row && r.brano === 
 const sfPool = () => DATA.rep.filter(r => numIt(r.gusto) !== null && norm(r.stato) !== "scartato" && (ui.sfDove === "tutti" || (ui.sfDove === "riserva" ? norm(r.stagione) === "riserva" : /bozza/.test(norm(r.stagione)))));
 /* prima chi ha fatto meno sfide, contro un brano di Gusto vicino: sono i confronti che dicono di più */
 function sfCoppia() {
-  const P = sfPool(), volte = r => (SF_FATTE[sfNome(r)] || []).length, viste = SFI ? SFI.visti : new Set();
+  const ora = SFI && SFI.coppia ? SFI.coppia.map(c => c.row) : [];
+  const P = sfPool().filter(r => !senzaAnt(sfNome(r)) && !ora.includes(r.row)), volte = r => (SF_FATTE[sfNome(r)] || []).length, viste = SFI ? SFI.visti : new Set();
   if (P.length < 2) return null;
   const caso = new Map(P.map(r => [r, Math.random()])), ord = P.slice().sort((a, b) => (viste.has(sfNome(a)) - viste.has(sfNome(b))) || volte(a) - volte(b) || caso.get(a) - caso.get(b));
   for (const a of ord) {
@@ -2386,17 +2443,32 @@ function sfConto(ga, gb, esito) {
   const atteso = 1 / (1 + Math.pow(10, gb - ga)), d = SF_K * (esito - atteso), r2 = x => Math.round(Math.min(5, Math.max(1, x)) * 100) / 100;
   return [r2(ga + d), r2(gb - d)];
 }
+/* solo coppie in cui si ascoltano tutti e due i brani */
+async function sfCerca(S) {
+  for (let i = 0; i < 40 && SFI === S; i++) {
+    const c = sfCoppia(); if (!c) return null;
+    const A = await Promise.all(c.map(anteprima)); if (SFI !== S) return null;
+    if (A.every(Boolean)) { c.forEach(r => S.visti.add(sfNome(r))); return c.map(r => ({ row: r.row, brano: r.brano })); }
+  }
+  return null;
+}
+/* la coppia dopo si prepara mentre si ascolta questa, così arriva subito */
 function sfNuova() {
   sfFerma();
-  const c = sfCoppia(); SFI.coppia = c ? c.map(r => ({ row: r.row, brano: r.brano })) : null;
-  if (c) c.forEach(r => { SFI.visti.add(sfNome(r)); anteprima(r).then(() => sfDisegna()); });
+  const S = SFI, giro = S.giro = (S.giro || 0) + 1, p = S.pronta || sfCerca(S);
+  S.pronta = null; S.coppia = null; S.stato = "cerco";
+  p.then(c => { if (c || SFI !== S || S.giro !== giro) return c; return sfCerca(S); }).then(c => {
+    if (SFI !== S || S.giro !== giro) return;
+    S.coppia = c; S.stato = c ? "" : "finite";
+    if (c && S.n + 1 < SF_N) { S.pronta = sfCerca(S); S.pronta.catch(() => { S.pronta = null; }); }
+  }).catch(() => { if (SFI === S && S.giro === giro) S.stato = "errore"; }).then(() => { if (SFI === S && S.giro === giro && view === "sfide") render(); });
 }
 function sfInizia() { SFI = { n: 0, visti: new Set(), mosse: [], coppia: null }; sfNuova(); }
 function sfFerma() { sfAudio.pause(); if (SFI) SFI.suona = null; }
 function sfScheda(r, i) {
   const k = sfNome(r), st = r.stagione.replace(/\s*\(bozza\)/i, "");
   return `<div class="card pad sfc" data-lato="${i}"><div><h2>${esc(r.brano)}</h2><div class="sub">${esc(r.artista)}</div></div><div class="chips">${r.suono ? `<span class="chip">${esc(r.suono)}</span>` : ""}${st ? `<span class="chip">${esc(st)}</span>` : ""}</div>
-    <div class="eact"><span data-ant="${esc(k)}"></span><a class="linkbtn" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(r.artista + " " + r.brano)}">Brano intero ↗</a></div>
+    <div class="eact"><span class="sfant" data-ant="${esc(k)}"></span><a class="linkbtn" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(r.artista + " " + r.brano)}">Brano intero ↗</a></div>
     <button type="button" class="btn primary sfb" data-sfida="${i === 0 ? 1 : 0}">Scelgo questa</button></div>`;
 }
 /* aggiorna solo i tasti di ascolto, senza ridisegnare la pagina */
@@ -2404,9 +2476,9 @@ function sfDisegna() {
   document.querySelectorAll("[data-ant]").forEach(async el => {
     const [artista, brano] = [el.dataset.ant.slice(0, el.dataset.ant.indexOf("|")), el.dataset.ant.slice(el.dataset.ant.indexOf("|") + 1)];
     el.innerHTML = el.innerHTML || `<span class="sub" style="font-size:13px">Cerco l'anteprima…</span>`;
-    const a = await anteprima({ artista, brano }); if (!el.isConnected) return;
+    const a = await anteprima({ artista, brano }).catch(() => null); if (!el.isConnected) return;
     const on = SFI && SFI.suona === el.dataset.ant;
-    el.innerHTML = a ? `<button type="button" class="btn sfplay" data-ascolta="${esc(el.dataset.ant)}" aria-pressed="${on}">${on ? "❚❚ Ferma" : "▶ Ascolta"}</button> <a class="sub" style="font-size:12px" href="${esc(a.link)}" target="_blank" rel="noopener">da iTunes ↗</a>` : `<span class="sub" style="font-size:13px">Anteprima non disponibile</span>`;
+    el.innerHTML = a ? `<button type="button" class="btn sfplay" data-ascolta="${esc(el.dataset.ant)}" aria-pressed="${on}">${on ? "❚❚ Ferma" : "▶ Ascolta"}</button> <a class="sub" style="font-size:12px" href="${esc(a.link)}" target="_blank" rel="noopener">da ${a.fonte} ↗</a>` : `<span class="sub" style="font-size:13px">Anteprima non disponibile</span>`;
   });
 }
 sfAudio.addEventListener("ended", () => { sfFerma(); sfDisegna(); });
@@ -2423,12 +2495,13 @@ function vSfide() {
     const L = [...per.values()].sort((x, y) => (y.a - y.da) - (x.a - x.da)), tier = L.filter(x => x.t0 !== x.t1).length;
     return h + `<div class="card pad" style="display:grid;gap:12px"><h2>Fatto, ${SF_N} sfide</h2><p class="sub" style="margin:0">${tier ? `${tier === 1 ? "Un brano ha" : tier + " brani hanno"} cambiato tier.` : "Nessun brano ha cambiato tier."} I punteggi sono già aggiornati nel foglio.</p>${sfMossa(L)}<div class="eact"><button type="button" class="btn primary" data-sfaltre>Altre ${SF_N}</button><a class="btn" href="#repertorio" style="text-decoration:none">Repertorio</a></div></div></section>`;
   }
-  if (!SFI.coppia) return h + `<div class="card empty">Hai già confrontato tutti i brani di questo gruppo.</div></section>`;
+  if (!SFI.coppia) return h + (SFI.stato === "cerco" ? `<div class="card empty" role="status">Cerco due brani da ascoltare…</div>` : SFI.stato === "errore" ? `<div class="card empty">Le anteprime non rispondono. Controlla la connessione.<br><button type="button" class="btn" style="margin-top:12px" data-sfaltre>Riprova</button></div>` : `<div class="card empty">Hai già confrontato tutti i brani di questo gruppo che si possono ascoltare.</div>`) + "</section>";
   const [a, b] = SFI.coppia.map(c => sfTrova(c.row, c.brano));
   h += `<h2>Quale linea è più bella?</h2>${sfScheda(a, 0)}<div class="sfvs">contro</div>${sfScheda(b, 1)}
     <div class="sfalt"><button type="button" class="btn" data-sfida="0.5">Pari</button><button type="button" class="btn" data-sfida="salta">Non li ricordo</button></div>`;
   if (ult) h += `<div class="card pad" style="display:grid;gap:6px"><div class="sechead"><span class="label">Ultima sfida</span><button type="button" class="linkbtn" data-sfannulla>Annulla</button></div>${sfMossa(ult)}</div>`;
-  return h + `<p class="sub" style="margin:0;font-size:13px">La scelta cambia il Gusto dei due brani, quindi punteggio e tier. Le anteprime di 30 secondi sono fornite da iTunes.</p></section>`;
+  const muti = sfPool().filter(r => senzaAnt(sfNome(r))).length;
+  return h + `<p class="sub" style="margin:0;font-size:13px">La scelta cambia il Gusto dei due brani, quindi punteggio e tier. Le anteprime di 30 secondi sono fornite da Deezer e iTunes.${muti ? ` ${muti === 1 ? "Un brano senza anteprima resta" : muti + " brani senza anteprima restano"} fuori dalle sfide.` : ""}</p></section>`;
 }
 AFTER.sfide = sfDisegna;
 /* le scritture vanno in coda una alla volta, così si può passare subito alla sfida dopo */
@@ -2445,19 +2518,20 @@ document.addEventListener("click", async e => {
   const el = e.target.closest && e.target.closest("[data-sfida],[data-ascolta],[data-sfdove],[data-sfaltre],[data-sfannulla]"); if (!el) return;
   if (el.dataset.ascolta) {
     const k = el.dataset.ascolta; if (SFI.suona === k) { sfFerma(); sfDisegna(); return; }
-    const a = await anteprima({ artista: k.slice(0, k.indexOf("|")), brano: k.slice(k.indexOf("|") + 1) }); if (!a || !SFI) return;
+    const a = await anteprima({ artista: k.slice(0, k.indexOf("|")), brano: k.slice(k.indexOf("|") + 1) }).catch(() => null); if (!a || !SFI) return;
     sfAudio.src = a.url; SFI.suona = k; sfDisegna();
     sfAudio.play().catch(err => { if (err.name !== "AbortError") { sfFerma(); sfDisegna(); toast("L'anteprima non parte: prova con “Brano intero”.", true); } });
     return;
   }
   if (el.dataset.sfdove) { ui.sfDove = el.dataset.sfdove; saveUi(); sfInizia(); render(); return; }
-  if (el.hasAttribute("data-sfaltre")) { sfInizia(); render(); scrollTo(0, 0); return; }
+  if (el.hasAttribute("data-sfaltre")) { if (SFI && SFI.stato === "errore") sfNuova(); else sfInizia(); render(); scrollTo(0, 0); return; }
   if (el.hasAttribute("data-sfannulla")) {
     const m = SFI.mosse.pop(); if (!m) return; SFI.n--;
     m.forEach(x => { SF_VAL.set(x.row + x.brano, { g: x.g0, t: x.t0 }); const L = SF_FATTE[x.nome]; if (L) L.pop(); });
-    sfSalva(); sfScrivi(m, false); sfFerma(); SFI.coppia = m.map(x => ({ row: x.row, brano: x.brano })); render(); return;
+    sfSalva(); sfScrivi(m, false); sfFerma(); SFI.giro++; SFI.stato = ""; SFI.coppia = m.map(x => ({ row: x.row, brano: x.brano })); render(); return;
   }
   if (!mcp) { toast(WERR.no_mcp, true); return; }
+  if (!SFI || !SFI.coppia) return;
   const R = SFI.coppia.map(c => sfTrova(c.row, c.brano)); if (R.some(r => !r)) { sfNuova(); render(); return; }
   if (el.dataset.sfida === "salta") { sfNuova(); render(); return; }
   const P = R.map(sfOra), G = sfConto(P[0].g, P[1].g, +el.dataset.sfida);
