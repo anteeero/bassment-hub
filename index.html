@@ -392,6 +392,31 @@ details.filtri > .filters { padding-top: 6px; }
 .sfalt .btn { min-height: 44px; }
 .sfm { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; align-items: baseline; }
 .sfm .mono { white-space: nowrap; } .sfm b.ok { color: var(--ok); } .sfm b.no { color: var(--warn); }
+/* ganci e titoli */
+.ganci { max-width: 680px; }
+.gnsel { font: 600 17px var(--f-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; width: 100%; min-width: 0; }
+.gnfr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gnf { margin: 0; display: grid; gap: 5px; min-width: 0; }
+.gnf figcaption { font-size: 12.5px; color: var(--muted); text-align: center; }
+.gnschermi, #gnschermi { max-width: 520px; }
+.gns { aspect-ratio: 9 / 13; border-radius: 12px; background: radial-gradient(120% 60% at 60% 20%, #4A2C14, #1B110A 60%, #0C0705); color: #FFF0D6; display: grid; align-content: center; justify-items: center; text-align: center; padding: 12px; gap: 4px; overflow: hidden; }
+.gns p { margin: 0; font: 700 clamp(17px, 5.2vw, 26px)/1.2 var(--f-display); text-wrap: balance; overflow-wrap: anywhere; }
+.gns .g { color: #FFCB2F; }
+.gns .tt { font: 700 clamp(19px, 6vw, 31px)/1.08 var(--f-display); color: #FFCB2F; text-wrap: balance; overflow-wrap: anywhere; }
+.gns .aa { font-size: 13px; line-height: 1.3; }
+.gns .yy { font: 700 clamp(24px, 8vw, 40px)/1.1 var(--f-display); }
+.gnin { font: 600 18px/1.35 var(--f-body); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; width: 100%; min-width: 0; resize: vertical; }
+.gnck { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted); }
+.gnck .no { color: var(--warn); font-weight: 600; } .gnck .ok { color: var(--ok); font-weight: 600; }
+.gnp { display: grid; border-top: 1px solid var(--line); }
+.gnp:first-child { border-top: 0; }
+.gnp > button { background: none; border: 0; text-align: left; padding: 13px 14px 6px; cursor: pointer; font: 600 17px/1.35 var(--f-body); color: var(--ink); min-width: 0; }
+.gnp.on { background: var(--accent-soft); }
+.gnp .in { padding: 0 14px 12px; display: grid; gap: 6px; font-size: 13.5px; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.gnp .in p { margin: 0; }
+.gnt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 11px 14px; }
+.gnt b { overflow-wrap: anywhere; font-weight: 600; }
+.gnt small { display: block; color: var(--muted); font-size: 12.5px; }
 /* promozioni */
 .pnum { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; font-size: 12px; color: var(--muted); }
 .pnum b { display: block; font: 600 16px var(--f-mono); color: var(--ink); }
@@ -888,7 +913,7 @@ const RANGES = {
   s1: "'1° Stagione'!A1:Q130", s2: "'2° Stagione'!A1:Q130", s3: "'3° Stagione'!A1:Q130",
   rep: "'Repertorio'!A1:Z3000", arch: "'Archivio scartati'!A1:S1000", ord: "'Ordine di registrazione'!A1:S200", obi: "'Obiettivi'!A1:H400",
   rete: "'Rete'!A1:I200", cond: "'Condivisioni'!A1:L200", stat: "'Statistiche'!A1:V1000", promo: "'Promozioni'!A1:N200", acc: "'Account da studiare'!A1:J150", dis: "'Dischi da scremare'!A1:G1000", foto: "'Post foto'!A1:G200", ist: "'Storie'!A1:L500", rd: "'Reddit'!A1:L300", su: "'Suono'!A1:R80", rk: "'Reddit karma'!A1:G1000", leg: "'Legenda'!A1:A60",
-  pa: "'Piano d''azione'!A1:J300", pm: "'Promemoria'!A1:E200"
+  pa: "'Piano d''azione'!A1:J300", pm: "'Promemoria'!A1:E200", gn: "'Ganci'!A1:K600"
 };
 const SNAP_TIME = 0;
 const SNAP_OK = false;
@@ -1149,11 +1174,17 @@ function parseProm(rows) {
   const out = rows.slice(1).map((r, i) => [r || [], i + 2]).filter(([r]) => pdate(g(r, c.data)) && g(r, c.testo)).map(([r, row]) => ({ row, date: pdate(g(r, c.data)), ora: (/^\d{1,2}[:.]\d{2}/.exec(g(r, c.ora)) || [""])[0], testo: g(r, c.testo), sez: norm(g(r, c.sez)) || "oggi", inviato: truthy(g(r, c.inviato)) || norm(g(r, c.inviato)) === "si" })).sort((a, b) => a.date - b.date);
   out.cols = c; out.last = rows.reduce((m, r, i) => (r || []).some(x => String(x || "").trim()) ? i + 1 : m, 1); return out;
 }
+/* scheda Ganci: una riga per ogni frase pronta. Le righe "Solo titolo" tengono l'anno del brano */
+function parseGanci(rows) {
+  rows = rows || [];
+  const c = cols(rows[0], { brano: "Brano", artista: "Artista", anno: "Anno", tipo: "Tipo", testo: "Gancio", giallo: "Parola in giallo", angolo: "Angolo", trivia: "Primo trivia", fonte: "Fonte", ver: "Verifica", nota: "Nota" });
+  return rows.slice(1).map((r, i) => Object.assign({ row: i + 2 }, Object.fromEntries(Object.keys(c).map(k => [k, g(r, c[k])])))).filter(x => x.brano);
+}
 function parseAll(raw) {
   const seasons = [parseSeason(raw.s1, 1), parseSeason(raw.s2, 2), parseSeason(raw.s3, 3)];
   const all = seasons.flatMap(s => s.videos).sort((a, b) => a.date - b.date);
   const byTitle = new Map(); all.forEach(v => byTitle.set(norm(v.video), v));
-  return { seasons, all, byTitle, rep: parseRep(raw.rep), arch: parseRep(raw.arch), ord: parseOrd(raw.ord), obi: parseObi(raw.obi), rete: parseRete(raw.rete), cond: parseCond(raw.cond), acc: parseAcc(raw.acc), dis: parseDis(raw.dis), stat: parseStat(raw.stat), foto: parseFoto(raw.foto), ist: parseStorie(raw.ist), rd: parseReddit(raw.rd), su: parseSuono(raw.su), rk: parseKarma(raw.rk), promo: parsePromo(raw.promo), pa: parsePiano(raw.pa), pm: parseProm(raw.pm), leg: (raw.leg || []).map(r => g(r, 0)).filter(Boolean) };
+  return { seasons, all, byTitle, rep: parseRep(raw.rep), arch: parseRep(raw.arch), ord: parseOrd(raw.ord), obi: parseObi(raw.obi), rete: parseRete(raw.rete), cond: parseCond(raw.cond), acc: parseAcc(raw.acc), dis: parseDis(raw.dis), stat: parseStat(raw.stat), foto: parseFoto(raw.foto), ist: parseStorie(raw.ist), rd: parseReddit(raw.rd), su: parseSuono(raw.su), rk: parseKarma(raw.rk), promo: parsePromo(raw.promo), pa: parsePiano(raw.pa), pm: parseProm(raw.pm), gn: parseGanci(raw.gn), leg: (raw.leg || []).map(r => g(r, 0)).filter(Boolean) };
 }
 
 /* ================= stato della pagina ================= */
@@ -1215,7 +1246,7 @@ function heroCap(v) {
 }
 function videoMore(v) {
   const kv = [["Gancio", frase(v.gancio)], ["Origine del basso", v.origine], ["Formato", v.formato], ["Notorietà", v.noto], ["Stagione", v.season + "ª · sett. " + v.sett]].filter(x => x[1]);
-  return `<div class="more">${pubBox(v)}${capBlock(v)}${noteBox(v.perche, "", "vp-" + v.src + "-" + v.row)}<dl class="kv">${kv.map(([k, x]) => `<dt>${k}</dt><dd>${esc(x)}</dd>`).join("")}</dl><details class="storico mod" data-k="vm-${v.src}-${v.row}"><summary>Modifica basso, outfit, gancio e note</summary>${videoEdit(v)}</details></div>`;
+  return `<div class="more">${pubBox(v)}<div class="eact"><button type="button" class="btn" data-vai="ganci|${v.src}-${v.row}">${haGancio(v) ? "Cambia gancio e titolo" : "Trova gancio e titolo"}</button></div>${capBlock(v)}${noteBox(v.perche, "", "vp-" + v.src + "-" + v.row)}<dl class="kv">${kv.map(([k, x]) => `<dt>${k}</dt><dd>${esc(x)}</dd>`).join("")}</dl><details class="storico mod" data-k="vm-${v.src}-${v.row}"><summary>Modifica basso, outfit, gancio e note</summary>${videoEdit(v)}</details></div>`;
 }
 /* Stato di pubblicazione. Nel foglio sono tre colonne (Stato, Programmato, YouTube pubblicato): qui diventano due righe di pulsanti. */
 const IG_FASI = [["montare", "Da montare"], ["montato", "Montato"], ["programmato", "Programmato"], ["pubblicato", "Pubblicato"]];
@@ -1958,13 +1989,14 @@ const afterSet = () => {
   const sl = $("#setlink"); if (sl) sl.onclick = () => window.hubSetup();
   const cr = $("#capreload"); if (cr) cr.onclick = () => { toast("Ricarico le didascalie…"); loadCaptions(true); };
 };
-const VIEWS = { impostazioni: vSet, oggi: vOggi, calendario: vCal, foto: vFoto, storie: vStorie, reddit: vReddit, suono: vSuono, registra: vReg, repertorio: vRep, sfide: vSfide, dischi: vDis, numeri: vNum, check: () => "", rete: vRete, condivisioni: vCond, account: vAcc, legenda: vLeg, piano: vPiano };
+const VIEWS = { impostazioni: vSet, oggi: vOggi, calendario: vCal, foto: vFoto, storie: vStorie, reddit: vReddit, suono: vSuono, registra: vReg, repertorio: vRep, sfide: vSfide, ganci: vGanci, dischi: vDis, numeri: vNum, check: () => "", rete: vRete, condivisioni: vCond, account: vAcc, legenda: vLeg, piano: vPiano };
 const ALIAS = { altro: "dischi" };
 const IC = {
   oggi: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
   calendario: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   registra: '<rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/>',
   sfide: '<path d="M8 4 4 8l4 4M4 8h11M16 12l4 4-4 4M20 16H9"/>',
+  ganci: '<path d="M4 5.5h16v10H11l-4.5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>',
   repertorio: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   dischi: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3a9 9 0 0 1 9 9"/>',
   foto: '<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
@@ -1986,7 +2018,7 @@ const IC = {
 /* [sezione, nome nel menu del PC, nome nella barra in basso] */
 const MENU = [
   ["Ogni giorno", [["oggi", "Oggi"], ["calendario", "Calendario"], ["piano", "Piano d'azione", "Piano"], ["numeri", "Numeri"]]],
-  ["Brani", [["repertorio", "Repertorio"], ["sfide", "Sfide a due", "Sfide"], ["registra", "Ordine di registrazione", "Registrare"], ["dischi", "Dischi da scremare", "Dischi"]]],
+  ["Brani", [["ganci", "Ganci e titoli", "Ganci"], ["repertorio", "Repertorio"], ["sfide", "Sfide a due", "Sfide"], ["registra", "Ordine di registrazione", "Registrare"], ["dischi", "Dischi da scremare", "Dischi"]]],
   ["Altri contenuti", [["foto", "Post foto", "Foto"], ["storie", "Storie"], ["reddit", "Reddit"], ["suono", "Video Suono", "Suono"]]],
   ["Persone", [["condivisioni", "Condivisioni", "Condivisi"], ["rete", "Rete · produttori", "Rete"], ["account", "Account da studiare", "Account"]]],
   ["Strumenti", [["check", "Check del mix", "Check"], ["legenda", "Legenda"], ["impostazioni", "Impostazioni", "Opzioni"]]]
@@ -1994,6 +2026,7 @@ const MENU = [
 function menuCount(k) {
   if (k === "oggi") return cose().length || "";
   if (k === "piano") return DATA.pa.filter(x => x.gr === "dafare" || x.gr === "corso").length || "";
+  if (k === "ganci") return gnMancanti(21).length || "";
   if (k === "suono") return DATA.su.filter(x => x.date && !suDone(x) && dayDiff(x.date) <= 14).length || "";
   if (k === "reddit") return DATA.rd.filter(p => !["pubblicato", "rimosso", "saltato"].includes(norm(p.stato)) && dayDiff(p.date) <= 14).length || "";
   if (k === "storie") return DATA.ist.filter(x => dayDiff(x.date) === 0 && norm(x.stato) === "da fare").length || "";
@@ -2052,8 +2085,9 @@ document.addEventListener("click", e => {
   vaiA = k ? { view: sez, k } : null;
   if (sez === "calendario" && k) { ui.season = +k.split("-")[1].slice(1) || ui.season; ui.calF = "tutti"; ui.calQ = ""; calScrolled = true; }
   if (sez === "numeri" && tab) ui.numTab = tab;
+  if (sez === "ganci" && k) { gnApri(k); vaiA = null; }
   if (sez === "piano" && k) { ui.paF = (DATA.pa.find(x => "pa-" + x.row === k) || { gr: "dafare" }).gr; ui.paChi = "tutti"; }
-  if (view === sez) { render(); if (!k) scrollTo(0, 0); } else location.hash = sez;
+  if (view === sez) { render(); if (!k || sez === "ganci") scrollTo(0, 0); } else location.hash = sez;
 });
 const AFTER = {};
 AFTER.impostazioni = afterSet;
@@ -2104,6 +2138,8 @@ function cose(tutte) {
   const reg = DATA.ord.items.filter(x => !(x.audio && x.video) && x.entroD && dayDiff(x.entroD) <= 7);
   if (reg.length) add("reg" + reg.map(x => x.row).join("-"), reg.some(x => dayDiff(x.entroD) <= 1) ? 0 : 2, "registra", reg.length === 1 ? "Registra " + reg[0].brano : `${reg.length} brani da registrare`, reg.map(x => `${reg.length > 1 ? x.brano + " " : ""}entro ${fmtShort(x.entroD)}`).slice(0, 4).join(" · "), "registra|o-" + reg[0].row);
   DATA.pm.forEach(x => { const n = dayDiff(x.date); if (n >= -7 && n <= 1) add("pm" + x.row + dToIso(x.date), n <= 0 ? 0 : 1, "campana", x.testo, (n === 1 ? "domani" : n === 0 ? "oggi" : quando(x.date)) + (x.ora ? " alle " + x.ora : ""), x.sez !== "oggi" && VIEWS[x.sez] ? x.sez : "", [{ pmfatto: x.row, l: "Fatto" }]); });
+  const senzaG = gnMancanti(21);
+  if (senzaG.length) add("ganci" + senzaG.map(gnId).join(), 2, "ganci", senzaG.length === 1 ? "Scegli il gancio di " + senzaG[0].video : `${senzaG.length} video senza gancio`, senzaG.length === 1 ? "esce " + quando(senzaG[0].date) : senzaG.slice(0, 4).map(v => v.video).join(", "), "ganci|" + gnId(senzaG[0]));
   const pronti = DATA.all.filter(v => pronto(v) && v.date >= today0()), ult = pronti[pronti.length - 1];
   if (!ult || dayDiff(ult.date) <= 21) add("scorta", 2, "registra", "La scorta di video sta finendo", ult ? `montati fino al ${fmtShort(ult.date)}` : "nessun video montato in calendario", "registra");
   /* numeri da aggiornare */
@@ -2472,6 +2508,152 @@ document.addEventListener("click", async e => {
   render(); scrollTo(0, 0);
 });
 function sfSalva() { try { localStorage.setItem("hub-sfide", JSON.stringify(SF_FATTE)); } catch (e) {} }
+
+/* ================= ganci e titoli =================
+   Tre fonti, in ordine: le frasi con la fonte nella scheda Ganci, quelle ricavate dal Repertorio (campioni, produttore)
+   e quelle su come suona Andrea (basso, suono). Nessuna frase inventa fatti: se il dato manca, la proposta non esce. */
+const GN_MAX = 8, GN_PASSO = 3;
+let GN = { id: "", testo: "", da: 0 };
+const gnId = v => v.src + "-" + v.row;
+const gnTrova = id => DATA.all.find(v => gnId(v) === id);
+const soloTitolo = v => norm(v.gancio) === "solo titolo";
+const haGancio = v => !!frase(v.gancio) || soloTitolo(v);
+const gnMancanti = giorni => DATA.all.filter(v => dayDiff(v.date) >= 0 && dayDiff(v.date) <= giorni && igFase(v) === "montare" && !haGancio(v));
+const parole = t => String(t || "").trim().split(/\s+/).filter(Boolean).length;
+/* a schermo e nei titoli la parola con la N resta solo una N */
+const pulito = t => String(t || "").replace(/\bnigg(?:a|er)(s|z)?\b/gi, "N$1");
+const gnKey = s => keyCap(s).replace(/^0+/, "");
+const gnRighe = v => DATA.gn.filter(x => gnKey(x.brano) === gnKey(v.video) && (!x.artista || norm(v.artista).includes(norm(primaryArtist(x.artista))) || norm(x.artista).includes(norm(primaryArtist(v.artista)))));
+function gnAnno(v) {
+  const x = gnRighe(v).find(z => /^\d{4}$/.test(z.anno)); if (x) return x.anno;
+  const m = !frase(v.gancio) && /(\d{4})\s*$/.exec(v.gancio); return m ? m[1] : "";
+}
+/* "Artista - Titolo (1974) [basso]; …" */
+function campioni(r) {
+  const L = String((r && r.campioni) || "").split(/;\s*/).map(s => /^(.+?)\s+-\s+(.+?)\s*\((\d{4})\)\s*\[([^\]]+)\]/.exec(s.trim())).filter(Boolean).map(m => ({ a: m[1], t: m[2], y: m[3], k: norm(m[4]) }));
+  const b = /basso campionato da (.+?) - (.+?) \((\d{4})\)/i.exec((r && r.nbasso) || "");
+  if (b && !L.some(x => x.k === "basso")) L.unshift({ a: b[1], t: b[2], y: b[3], k: "basso" });
+  return L;
+}
+function proposte(v) {
+  const out = gnRighe(v).filter(x => x.testo).map(x => Object.assign({}, x, { tipo: x.tipo || "Frase che afferma", ok: norm(x.ver) === "verificato" }));
+  const r = findRep(v.video, v.artista), add = (testo, giallo, angolo, trivia, o) => { if (parole(testo) <= GN_MAX && !out.some(x => norm(x.testo) === norm(testo))) out.push(Object.assign({ testo, giallo, angolo, trivia: trivia || "", tipo: "Frase che afferma", fonte: "", nota: "", ok: false }, o)); };
+  const corto = a => a.replace(/\s+(?:feat\.?|ft\.?|with)\s.*$/i, "").replace(/\s*\(.*\)$/, "");
+  campioni(r).forEach(c => {
+    const a = corto(c.a), tr = `“${c.t}”, ${c.y}.`, fonte = /^https?:/.test(r.link) ? r.link : "WhoSampled, dal Repertorio", nota = "Ascolta il campione prima di usarla.";
+    if (c.k === "basso") {
+      add(`This bassline is from ${c.y}.`, c.y, "Campione", `${a}, “${c.t}”.`, { tipo: "Drop", fonte, nota: "Drop: apri con il basso del disco campionato, poi entri tu." });
+      add(`${a} had this bassline first.`, a, "Nome", tr, { fonte, nota });
+    } else if (c.k === "riff") add(`The riff comes from ${a}, ${c.y}.`, a, "Campione", `“${c.t}”.`, { fonte, nota });
+    else if (c.k === "batteria") add(`The drums come from ${a}, ${c.y}.`, a, "Campione", `“${c.t}”.`, { fonte, nota });
+    else add(`It samples a ${c.y} ${a.replace(/^The /, "")} record.`, a.replace(/^The /, ""), "Campione", `“${c.t}”.`, { fonte, nota });
+  });
+  const prod = r ? r.prod.replace(/\s*\(.*\)$/, "") : "";
+  if (prod && !norm(v.artista).includes(norm(prod))) { const P = prod.split(/,\s*/); add(`${P.length > 1 ? P.slice(0, -1).join(", ") + " and " + P[P.length - 1] : prod} made this beat.`, P[0], "Nome", "", { fonte: "Produttore, dal Repertorio" }); }
+  const b = norm(v.basso), s = norm(r && r.suono), mio = "Lo sai tu: è come lo suoni";
+  if (b === "gustavo" || s === "fretless") add("There are no frets on this bass.", "no frets", "Il tuo basso", "Epiphone EB-3, made in Japan.", { fonte: mio, ok: true });
+  if (b === "hito") add("Played on a 1983 Japanese Squier.", "1983", "Il tuo basso", "A Squier JV Precision. I call it Hito.", { fonte: mio, ok: true });
+  if (s === "distorto") add("That's a bass, not a guitar.", "bass", "Il tuo basso", "", { fonte: mio, ok: true });
+  if (s === "bass synth") add("A synth bassline, played on a real bass.", "real bass", "Il tuo basso", "The synth sound comes from the pedal.", { fonte: mio, ok: true });
+  add("Solo titolo", "", "Senza frase", "", { tipo: "Solo titolo", fonte: "", nota: "Il titolo compare dal primo fotogramma: apri sulla battuta più difficile della linea.", ok: true });
+  return out;
+}
+function gnScelto(v) {
+  if (soloTitolo(v)) return { tipo: "Solo titolo", parole: null };
+  const t = frase(v.gancio); if (!t) return null;
+  const p = proposte(v).find(x => norm(x.testo) === norm(t));
+  return { tipo: p ? p.tipo : "Frase che afferma", parole: parole(t) };
+}
+function gnControlli(t) {
+  const n = parole(t), L = [];
+  if (!n) return [];
+  if (norm(t) === "solo titolo") return [{ ok: true, t: "Nessuna frase: c'è solo il titolo" }];
+  L.push(n > GN_MAX ? { t: `${n} parole: massimo ${GN_MAX}` } : { ok: true, t: `${n} ${n === 1 ? "parola" : "parole"}, si legge in 2 secondi` });
+  if (n < 3) L.push({ t: "Troppo corta: servono almeno 3 parole" });
+  if (t.includes("→")) L.push({ t: "Serve una frase, non una coppia di anni" });
+  if (/!/.test(t)) L.push({ t: "Togli il punto esclamativo" });
+  if (/\?/.test(t)) L.push({ t: "Niente domande: scrivila come affermazione" });
+  if (/\b(insane|crazy|legendary|epic|best|greatest|ever|must|hack|massive|iconic|unbelievable|sick)\b/i.test(t)) L.push({ t: "C'è un'iperbole: meglio il fatto" });
+  if (/bassment|shaolin/i.test(t)) L.push({ t: "Il nome della serie resta fuori dal video" });
+  if (pulito(t) !== t) L.push({ t: "A schermo scrivi solo la N" });
+  if (/\b(il|lo|gli|della|dello|questo|questa|che|è|sono|una|nel|con)\b/i.test(t)) L.push({ t: "Sembra italiano: i testi a schermo sono in inglese" });
+  return L;
+}
+function gnTitoli(v) {
+  const r = findRep(v.video, v.artista), base = `${pulito(v.video)} - ${v.artista}`, s = norm(r && r.suono);
+  const L = [[`${base} | Bass Cover`, "Lo schema di sempre: è quello che la gente cerca"]];
+  if (norm(v.basso) === "gustavo") L.push([`${base} | Fretless Bass Cover`, "Se vuoi farti trovare da chi cerca il fretless"]);
+  else if (s === "bass synth") L.push([`${base} | Synth Bass Cover`, "Se vuoi farti trovare da chi cerca il basso synth"]);
+  return L;
+}
+const gnGiallo = (t, k) => { const i = k ? t.toLowerCase().indexOf(k.toLowerCase()) : -1; return i < 0 ? esc(t) : esc(t.slice(0, i)) + `<span class="g">${esc(t.slice(i, i + k.length))}</span>` + esc(t.slice(i + k.length)); };
+function gnApri(id) { const v = gnTrova(id); GN = { id, testo: v ? (soloTitolo(v) ? "Solo titolo" : frase(v.gancio)) : "", da: 0 }; }
+function gnSchermi(v) {
+  const p = proposte(v).find(x => norm(x.testo) === norm(GN.testo)), solo = norm(GN.testo) === "solo titolo", y = gnAnno(v), tit = pulito(v.video).replace(/\s*\((?:feat|ft)[^)]*\)/i, "");
+  const card = `<div class="tt">${esc(tit)}</div><div class="aa">${esc(v.artista)}</div>${y ? `<div class="yy">${y}</div>` : ""}`;
+  const strani = [...new Set(tit.replace(/[\p{Script=Latin}\s]/gu, ""))].join(" ");
+  return `<div class="gnfr"><figure class="gnf"><div class="gns">${solo ? card : GN.testo ? `<p>${gnGiallo(GN.testo, p && p.giallo)}</p>` : `<p style="opacity:.5">Scegli una frase</p>`}</div><figcaption>Primi 3 secondi</figcaption></figure><figure class="gnf"><div class="gns">${card}</div><figcaption>Poi il titolo</figcaption></figure></div>
+    ${y ? "" : `<p class="sub" style="font-size:13px">Manca l'anno del brano: va nella scheda Ganci del foglio.</p>`}${strani ? `<p class="sub" style="font-size:13px">Nel titolo, da scrivere in Montserrat perché Estrella ha solo lettere: <span class="mono">${esc(strani)}</span></p>` : ""}`;
+}
+function gnStato(v) {
+  const t = GN.testo.trim(), ora = soloTitolo(v) ? "Solo titolo" : frase(v.gancio), C = gnControlli(t);
+  return `<div class="gnck">${C.map(x => `<span class="${x.ok ? "ok" : "no"}">${esc(x.t)}</span>`).join("") || "<span>Massimo 8 parole, una frase sola, in inglese.</span>"}</div>
+    <div class="eact">${t && t === ora ? `<span class="chip st-pubblicato">Nel calendario</span>` : `<button type="button" class="btn primary" data-gnsalva ${haTesto(t) ? "" : "disabled"}>Usa questo gancio</button>`}</div>`;
+}
+const haTesto = t => norm(t) === "solo titolo" || !!frase(t);
+function gnLista(v) {
+  const P = proposte(v), n = Math.min(GN_PASSO, P.length), L = Array.from({ length: n }, (_, i) => P[(GN.da + i) % P.length]);
+  return `<div class="card">${L.map(x => { const i = P.indexOf(x); return `<div class="gnp ${norm(x.testo) === norm(GN.testo) ? "on" : ""}"><button type="button" data-gnp="${i}">${esc(x.testo)}</button><div class="in"><div class="chips"><span class="chip">${esc(x.angolo || x.tipo)}</span>${x.tipo === "Drop" ? `<span class="chip">Drop</span>` : ""}${x.ok ? "" : `<span class="chip warn">Da controllare</span>`}</div>${x.trivia ? `<p>Primo trivia: ${esc(x.trivia)}</p>` : ""}${x.nota ? `<p>${esc(x.nota)}</p>` : ""}${x.fonte ? `<p>${/^https?:/.test(x.fonte) ? `<a href="${esc(x.fonte)}" target="_blank" rel="noopener">Fonte: ${esc(x.fonte.replace(/^https?:\/\/(www\.)?/, "").split("/")[0])} ↗</a>` : "Fonte: " + esc(x.fonte)}</p>` : ""}</div></div>`; }).join("")}</div>
+    <div class="eact">${P.length > n ? `<button type="button" class="btn" data-gnaltre>Altre idee</button>` : ""}<button type="button" class="btn" data-gnclaude>Falle cercare a Claude ↗</button><span class="sub" style="font-size:13px">${P.length} in tutto</span></div>`;
+}
+function gnRichiesta(v) {
+  const r = findRep(v.video, v.artista) || {}, noti = [["Anno", gnAnno(v)], ["Basso", v.basso], ["Origine del basso", r.origine], ["Campioni", r.campioni], ["Produttore", r.prod], ["WhoSampled", r.link]].filter(x => x[1]).map(x => `- ${x[0]}: ${x[1]}`).join("\n"), gia = gnRighe(v).filter(x => x.testo).map(x => "- " + x.testo).join("\n");
+  return `Trova 5 ganci per il mio video di basso su "${v.video}" di ${v.artista} (cover, pubblico anglofono).
+
+Regole:
+- in inglese, una frase sola, massimo ${GN_MAX} parole, leggibile in 2 secondi;
+- ogni frase afferma un fatto documentato: cerca sul web e dammi il link della fonte. Se non lo trovi, non scriverla;
+- meglio la curiosità su un nome che conta per bassisti e appassionati (chi suona il basso, il produttore, il disco campionato), poi il significato del brano;
+- niente domande, punti esclamativi, iperboli; non attribuire il basso a qualcuno senza fonte;
+- cinque angoli diversi.
+${noti ? "\nQuello che so già (dal mio foglio, da controllare):\n" + noti + "\n" : ""}${gia ? "\nGanci che ho già:\n" + gia + "\n" : ""}
+Per ogni gancio dammi: frase, parola da evidenziare in giallo, primo trivia (una frase in più), fonte.
+Se riesci ad aprire il foglio Google "Registro Definitivo Da Bassment Shaolin", aggiungi le frasi in fondo alla scheda "Ganci", una per riga, senza toccare le altre: Brano, Artista, Anno, Tipo (Drop / Frase che afferma), Gancio, Parola in giallo, Angolo, Primo trivia, Fonte, Verifica (Verificato / Da controllare), Nota. Così le ritrovo nel Bassment Hub.`;
+}
+function vGanci() {
+  const fut = DATA.all.filter(v => dayDiff(v.date) >= 0 && igFase(v) !== "pubblicato");
+  if (!gnTrova(GN.id)) { const v = fut.find(x => igFase(x) === "montare" && !haGancio(x)) || fut[0]; if (v) gnApri(gnId(v)); }
+  const v = gnTrova(GN.id);
+  if (!v) return `<section class="sec"><h1>Ganci e titoli</h1><div class="card empty">Nessun video in calendario.</div></section>`;
+  const da = fut.filter(x => igFase(x) === "montare"), gruppi = [["Senza gancio", da.filter(x => !haGancio(x))], ["Con il gancio", da.filter(haGancio)], ["Già montati", fut.filter(x => igFase(x) !== "montare")]];
+  if (!fut.includes(v)) gruppi.push(["Già usciti", [v]]);
+  const op = x => `<option value="${gnId(x)}" ${x === v ? "selected" : ""}>${fmtShort(x.date)} · ${esc(x.video)} · ${esc(x.artista)}</option>`;
+  return `<section class="sec ganci"><div class="sechead"><h1>Ganci e titoli</h1><span class="count">${gruppi[0][1].length} senza gancio</span></div>
+    <select class="gnsel" data-gnvid aria-label="Video">${gruppi.filter(x => x[1].length).map(([l, L]) => `<optgroup label="${l}">${L.map(op).join("")}</optgroup>`).join("")}</select>
+    <div id="gnschermi" class="sec">${gnSchermi(v)}</div>
+    <label class="ef"><span>Gancio: scegli una proposta qui sotto o scrivi la tua</span><textarea class="gnin" rows="2" data-gntesto>${esc(GN.testo)}</textarea></label>
+    <div id="gnstato" class="sec">${gnStato(v)}</div></section>
+    <section class="sec ganci"><h2>Proposte</h2><div id="gnlista" class="sec">${gnLista(v)}</div></section>
+    <section class="sec ganci"><h2>Titolo per YouTube</h2><div class="card list">${gnTitoli(v).map(([t, d]) => `<div class="gnt"><span><b>${esc(t)}</b><small>${esc(d)}</small></span><button type="button" class="btn" data-gncopia="${esc(t)}">Copia</button></div>`).join("")}</div><p class="sub" style="font-size:13px">Gli hashtag li aggiungi da quelli suggeriti da YouTube.</p></section>`;
+}
+function gnRidisegna(lista) { const v = gnTrova(GN.id); if (!v || view !== "ganci") return; $("#gnschermi").innerHTML = gnSchermi(v); $("#gnstato").innerHTML = gnStato(v); if (lista) $("#gnlista").innerHTML = gnLista(v); }
+document.addEventListener("input", e => { if (e.target.matches && e.target.matches("[data-gntesto]")) { GN.testo = e.target.value.replace(/\s*\n\s*/g, " "); gnRidisegna(true); } });
+document.addEventListener("change", e => { if (e.target.matches && e.target.matches("[data-gnvid]")) { gnApri(e.target.value); render(); } });
+document.addEventListener("click", async e => {
+  const el = e.target.closest && e.target.closest("[data-gnp],[data-gnaltre],[data-gnsalva],[data-gncopia],[data-gnclaude]"); if (!el) return;
+  const v = gnTrova(GN.id); if (!v) return;
+  if (el.dataset.gnp) { GN.testo = proposte(v)[+el.dataset.gnp].testo; $("[data-gntesto]").value = GN.testo; gnRidisegna(true); $("#gnschermi").scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+  if (el.hasAttribute("data-gnaltre")) { GN.da = (GN.da + GN_PASSO) % proposte(v).length; gnRidisegna(true); return; }
+  if (el.dataset.gncopia) { try { await navigator.clipboard.writeText(el.dataset.gncopia); toast("Titolo copiato: incollalo in YouTube."); } catch (err) { toast("Non riesco a copiare: tieni premuto sul titolo e copialo a mano.", true); } return; }
+  if (el.hasAttribute("data-gnclaude")) {
+    const q = gnRichiesta(v), w = window.open("https://claude.ai/new?q=" + encodeURIComponent(q), "_blank"); if (w) w.opener = null;
+    try { await navigator.clipboard.writeText(q); toast("Richiesta copiata: se in Claude non la trovi già scritta, incollala."); } catch (err) {}
+    return;
+  }
+  if (!mcp) { toast(WERR.no_mcp, true); return; }
+  const t = GN.testo.trim(); if (!haTesto(t)) return;
+  el.disabled = true; await doWrite(v.src, v.row, v.video, [["gancio", t]], "gancio di " + v.video);
+});
 
 function vRep() {
   return `<section class="sec"><h1>Repertorio</h1>
@@ -2981,10 +3163,11 @@ function drawStatForm() {
   const brano = o ? o.brano : (SF.brano || ""), artista = o ? o.artista : (SF.artista || "");
   const ex = o ? DATA.stat.find(s => s.plat === SF.plat && norm(s.brano) === norm(o.brano)) : null;
   const sib = o ? DATA.stat.find(s => s.plat !== SF.plat && norm(s.brano) === norm(o.brano)) : null;
-  const pre = k => { const v = ex ? ex[k] : (sib && ["durata", "gparole"].includes(k) ? sib[k] : null); if (v == null) return ""; if (k === "salti" && SF.plat === "YouTube") return numTxt(Math.round((100 - v) * 10) / 10); return numTxt(v); };
+  const vg = o && !ex ? DATA.byTitle.get(norm(o.brano)) : null, gs = vg ? gnScelto(vg) : null;
+  const pre = k => { const v = ex ? ex[k] : (sib && ["durata", "gparole"].includes(k) && sib[k] != null ? sib[k] : k === "gparole" && gs ? gs.parole : null); if (v == null) return ""; if (k === "salti" && SF.plat === "YouTube") return numTxt(Math.round((100 - v) * 10) / 10); return numTxt(v); };
   let dflt = ex && ex.date ? ex.date : o && o.date ? new Date(o.date) : today0();
   if (!ex && o && o.date && SF.plat !== "Instagram" && o.k.startsWith("c-")) { dflt = new Date(o.date); dflt.setDate(dflt.getDate() + 1); }
-  const gtipo = ex ? ex.gtipo : sib ? sib.gtipo : "";
+  const gtipo = ex ? ex.gtipo : (sib && sib.gtipo) || (gs ? gs.tipo : "");
   const nextId = () => { const pre2 = SF.plat === "Instagram" ? "IG" : "YT"; const n = Math.max(0, ...DATA.stat.filter(s => s.id.startsWith(pre2 + "-")).map(s => parseInt(s.id.split("-")[1], 10) || 0)) + 1; return pre2 + "-" + String(n).padStart(2, "0"); };
   const fields = STAT_F.filter(([k]) => !(k === "cop" && SF.plat !== "Instagram")).map(([k, l]) => {
     const lab = k === "salti" && SF.plat === "YouTube" ? "Ha continuato a guardare %" : k === "follow" && SF.plat === "YouTube" ? "Iscritti" : l;
